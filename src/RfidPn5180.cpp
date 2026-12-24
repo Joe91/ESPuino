@@ -282,7 +282,8 @@ void RfidPn5180_Task(void *parameter) {
 				vTaskDelay(portTICK_PERIOD_MS * 100u); // there's no way back if shutdown was initiated
 			}
 		}
-		if (Rfid_TaskParkIfRequested() && reinitAfterStandby.exchange(false)) {
+		Rfid_TaskParkIfRequested();
+		if (reinitAfterStandby.exchange(false)) {
 			stateMachine = RFID_PN5180_STATE_INIT;
 		}
 		String cardIdString;
@@ -579,22 +580,10 @@ void RfidPn5180_Exit(void) {
 
 // WiFi standby. LPCD is not armed here: it only makes sense together with deep-sleep.
 void RfidPn5180_EnterStandby(void) {
-	if (rfidTaskHandle == NULL) {
-		return;
-	}
-	if (!Rfid_TaskPauseAndWait(1000)) {
-		Log_Println("RFID task didn't pause in time", LOGLEVEL_ERROR);
-		return;
-	}
 	#if (RFID_RST >= 0 && RFID_RST <= MAX_GPIO)
-	// Held in reset, the PN5180 is in its hard power-down
-	digitalWrite(RFID_RST, LOW);
+	digitalWrite(RFID_RST, LOW); // held in reset, the PN5180 is in its hard power-down
 	#endif
 	reinitAfterStandby = true;
-}
-
-void RfidPn5180_LeaveStandby(void) {
-	Rfid_TaskResume();
 }
 
 // Handles activation of LPCD (while shutdown is in progress)

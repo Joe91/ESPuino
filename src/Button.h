@@ -27,7 +27,8 @@ void Button_Init(void);
 // WiFi standby: the scan timer keeps the chip out of light sleep, so it has to go for that time
 void Button_EnterStandby(void);
 void Button_LeaveStandby(void);
-// Bitmask of all buttons that are pressed right now (bit = button number). Not debounced. Buttons connected
-// to the port-expander have the state of the last Port_RefreshInputs() / Port_Cyclic().
+// Bitmask of all buttons that are pressed right now (bit = button number), not debounced. Only good for
+// comparing: buttons that don't exist read as pressed, and those connected to the port-expander have the
+// state of the last Port_RefreshInputs() / Port_Cyclic().
 uint8_t Button_GetPressedMask(void);
 void Button_Cyclic(void);

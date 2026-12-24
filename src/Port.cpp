@@ -415,10 +415,4 @@ void IRAM_ATTR PORT_ExpanderISR(void) {
 	}
 }
 	#endif
-#else
-void Port_Exit(void) {
-}
-
-void Port_RefreshInputs(void) {
-}
 #endif

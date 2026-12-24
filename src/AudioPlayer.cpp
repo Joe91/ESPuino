@@ -511,63 +511,7 @@ static void AudioPlayer_HandlePlaylistRequest(void) {
 	}
 }
 
-// Creates the audio object (and with it the audio task and the I2S-output) and applies the current settings.
-// It exists all the time except in WiFi standby.
-static void AudioPlayer_CreateAudio(void) {
-	audio = new AudioCustom();
-
-#ifdef I2S_COMM_FMT_LSB_ENABLE
-	audio->setI2SCommFMT_LSB(true);
-#endif
-
-	// DMA-settings must be adjusted before setting the pinout
-	if (System_GetOperationMode() == OPMODE_BLUETOOTH_SOURCE || System_GetOperationMode() == OPMODE_BLUETOOTH_SINK) {
-		// 16 (default) x 192 frames x 2ch x 32 bit = 24 KB DMA (default 16 x 256 = 32 KB), keeps internal heap for BT.
-		// Don't go lower: the buffer (70 ms) also sets the pace for BT and must outlast the decoding of a FLAC block
-		// (up to ~55 ms), or playback falls behind and stutters.
-		audio->settings.DMA_FRAME_NUM = 192;
-	} else {
-		// just use default-values
-	}
-
-	// Pick the audio task's core before setPinout(), which is what starts that task: called afterwards,
-	// setAudioTaskCore() has to vTaskDelete() the already-running task and immediately rebuild it in the same
-	// static TCB/stack, and if the delete lands while the task is executing it races the kernel's deferred
-	// cleanup (seen as list corruption / a task dying while holding a mutex).
-	audio->setAudioTaskCore(1);
-	audio->setPinout(I2S_BCLK, I2S_LRC, I2S_DOUT);
-
-	// must be called after setPinout() to take effect
-	if (System_GetOperationMode() == OPMODE_BLUETOOTH_SOURCE) {
-		audio->setOutputSampleRate(Audio::OutputSR_t::SR_44100);
-	}
-
-	audio->setVolumeSteps(AUDIOPLAYER_VOLUME_MAX);
-	AudioPlayer_SetVolumeCurve(gPrefsSettings.getUChar("volumeCurve", 0));
-	audio->setVolumeCurve(Audio_GetVolume);
-	audio->setVolume(AudioPlayer_CurrentVolume);
-	audio->forceMono(gPlayProperties.currentPlayMono);
-	AudioPlayer_ApplyTone(
-		gPrefsSettings.getChar("gainLowPass", 0),
-		gPrefsSettings.getChar("gainBandPass", 0),
-		gPrefsSettings.getChar("gainHighPass", 0));
-
-	// ESPuino never reads the audio library's VU level, so skip its per-sample computation entirely
-	// (frees CPU on the shared core -- see AudioPlayer_ApplyTone() and forum thread #4675).
-	audio->settings.VU_LEVEL = false;
-
-	// Volume/mute fade: number of 50 ms steps (1 = fast ... 100 = slow, lib default 10 = 0.5 s)
-	audio->settings.VOL_FADING_SPEED = 3;
-
-	// Webstreams: the lib defaults are 250 ms to connect via http, too short for a weak WiFi, and refusing
-	// https stations whose certificate can't be verified. Keep it like it was before v4.0.1n.
-	audio->setConnectionTimeout(3000, 5000);
-	Audio::RequestPolicy requestPolicy = Audio::POLICY_CURRENT;
-	requestPolicy.certCheck = Audio::CertCheck::NONE;
-	audio->setRequestPolicy(requestPolicy);
-
-	audio->audio_info_callback = Audio_InfoCallback;
-}
+static void AudioPlayer_CreateAudio(void);
 
 void AudioPlayer_Init(void) {
 	AudioPlayer_TrackCommandQueue = xQueueCreate(4, sizeof(uint8_t));
@@ -674,15 +618,74 @@ void AudioPlayer_Init(void) {
 		gPlayProperties.dontAcceptRfidTwice = false;
 	}
 
+	AudioPlayer_CreateAudio();
+}
+
+// Creates the audio object (and with it the audio task and the I2S-output) and applies the current settings.
+// It exists all the time except in WiFi standby.
+static void AudioPlayer_CreateAudio(void) {
+	audio = new AudioCustom();
+
+#ifdef I2S_COMM_FMT_LSB_ENABLE
+	audio->setI2SCommFMT_LSB(true);
+#endif
+
 	// Raise the boot volume to the configured minimum if it sits below it: the init/remembered volume is
 	// applied directly here (not via AudioPlayer_SetVolume(), which is where the min-clamp lives), so
 	// without this the box could start below its own floor until the first volume change.
 	AudioPlayer_CurrentVolume = std::max(AudioPlayer_GetInitVolume(), AudioPlayer_GetMinVolume());
+	// DMA-settings must be adjusted before setting the pinout
+	if (System_GetOperationMode() == OPMODE_BLUETOOTH_SOURCE || System_GetOperationMode() == OPMODE_BLUETOOTH_SINK) {
+		// 16 (default) x 192 frames x 2ch x 32 bit = 24 KB DMA (default 16 x 256 = 32 KB), keeps internal heap for BT.
+		// Don't go lower: the buffer (70 ms) also sets the pace for BT and must outlast the decoding of a FLAC block
+		// (up to ~55 ms), or playback falls behind and stutters.
+		audio->settings.DMA_FRAME_NUM = 192;
+	} else {
+		// just use default-values
+	}
 
-	AudioPlayer_CreateAudio();
+	// Pick the audio task's core before setPinout(), which is what starts that task: called afterwards,
+	// setAudioTaskCore() has to vTaskDelete() the already-running task and immediately rebuild it in the same
+	// static TCB/stack, and if the delete lands while the task is executing it races the kernel's deferred
+	// cleanup (seen as list corruption / a task dying while holding a mutex).
+	audio->setAudioTaskCore(1);
+	audio->setPinout(I2S_BCLK, I2S_LRC, I2S_DOUT);
+
+	// must be called after setPinout() to take effect
+	if (System_GetOperationMode() == OPMODE_BLUETOOTH_SOURCE) {
+		audio->setOutputSampleRate(Audio::OutputSR_t::SR_44100);
+	}
+
+	audio->setVolumeSteps(AUDIOPLAYER_VOLUME_MAX);
+	AudioPlayer_SetVolumeCurve(gPrefsSettings.getUChar("volumeCurve", 0));
+	audio->setVolumeCurve(Audio_GetVolume);
+	audio->setVolume(AudioPlayer_CurrentVolume);
+	audio->forceMono(gPlayProperties.currentPlayMono);
+	AudioPlayer_ApplyTone(
+		gPrefsSettings.getChar("gainLowPass", 0),
+		gPrefsSettings.getChar("gainBandPass", 0),
+		gPrefsSettings.getChar("gainHighPass", 0));
+
+	// ESPuino never reads the audio library's VU level, so skip its per-sample computation entirely
+	// (frees CPU on the shared core -- see AudioPlayer_ApplyTone() and forum thread #4675).
+	audio->settings.VU_LEVEL = false;
+
+	// Volume/mute fade: number of 50 ms steps (1 = fast ... 100 = slow, lib default 10 = 0.5 s)
+	audio->settings.VOL_FADING_SPEED = 3;
+
+	// Webstreams: the lib defaults are 250 ms to connect via http, too short for a weak WiFi, and refusing
+	// https stations whose certificate can't be verified. Keep it like it was before v4.0.1n.
+	audio->setConnectionTimeout(3000, 5000);
+	Audio::RequestPolicy requestPolicy = Audio::POLICY_CURRENT;
+	requestPolicy.certCheck = Audio::CertCheck::NONE;
+	audio->setRequestPolicy(requestPolicy);
+
+	audio->audio_info_callback = Audio_InfoCallback;
 }
 
-static void AudioPlayer_SavePositionBeforeShutdown(void) {
+static void AudioPlayer_SaveBeforeShutdown(void) {
+	// save playtime total to NVS
+	gPrefsSettings.putULong("playTimeTotal", playTimeSecTotal + playTimeSecSinceStart);
 	// Make sure last playposition for audiobook is saved when playback is active while shutdown was initiated
 	if (gPrefsSettings.getBool("savePosShutdown", false) && !gPlayProperties.pausePlay && (gPlayProperties.playMode == AUDIOBOOK || gPlayProperties.playMode == AUDIOBOOK_LOOP || gPlayProperties.playMode == AUDIOBOOK_RECURSIVE)) {
 		AudioPlayer_SetTrackControlNow(PAUSEPLAY);
@@ -693,18 +696,13 @@ static void AudioPlayer_SavePositionBeforeShutdown(void) {
 
 void AudioPlayer_Exit(void) {
 	Log_Println("shutdown audioplayer..", LOGLEVEL_NOTICE);
-	// save playtime total to NVS
-	playTimeSecTotal += playTimeSecSinceStart;
-	gPrefsSettings.putULong("playTimeTotal", playTimeSecTotal);
-	AudioPlayer_SavePositionBeforeShutdown();
+	AudioPlayer_SaveBeforeShutdown();
 	delete audio;
 	audio = nullptr;
 }
 
 void AudioPlayer_EnterStandby(void) {
-	// The counters keep running after the standby, so don't add them up here
-	gPrefsSettings.putULong("playTimeTotal", playTimeSecTotal + playTimeSecSinceStart);
-	AudioPlayer_SavePositionBeforeShutdown();
+	AudioPlayer_SaveBeforeShutdown();
 	if (!gPlayProperties.playlistFinished) {
 		AudioPlayer_SeekPreviewCancel();
 		AudioPlayer_SetTrackControlNow(STOP);
@@ -729,9 +727,9 @@ void AudioPlayer_EnterStandby(void) {
 }
 
 void AudioPlayer_LeaveStandby(void) {
-	if (!gPrefsSettings.getBool("recoverVolBoot", false)) {
-		// like after switching the box on
-		AudioPlayer_CurrentVolume = std::max(AudioPlayer_GetInitVolume(), AudioPlayer_GetMinVolume());
+	// like after switching the box on
+	if (gPrefsSettings.getBool("recoverVolBoot", false)) {
+		AudioPlayer_SetInitVolume(AudioPlayer_CurrentVolume);
 	}
 #ifdef HEADPHONE_ADJUST_ENABLE
 	AudioPlayer_HeadphoneLastDetectionState = Audio_Detect_Mode_HP(Port_Read(HP_DETECT));

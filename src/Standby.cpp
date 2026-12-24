@@ -25,24 +25,9 @@
 #include <esp_sleep.h>
 #include <esp_task_wdt.h>
 
-#if defined(CONFIG_PM_ENABLE) && defined(CONFIG_FREERTOS_USE_TICKLESS_IDLE)
-	#define STANDBY_LIGHT_SLEEP // otherwise the standby just switches off the peripherals
-#endif
-
 #if (WAKEUP_BUTTON >= 0 && WAKEUP_BUTTON <= MAX_GPIO)
 	#define STANDBY_WAKEUP_PIN
-	#if defined(PORT_EXPANDER_ENABLE) && (PE_INTERRUPT_PIN == WAKEUP_BUTTON)
-		// The pin only tells that some input of the port-expander has changed, which can also be a released button
-		#define STANDBY_WAKEUP_PIN_IS_EXPANDER
-	#endif
 #endif
-
-enum class StandbyState : uint8_t {
-	Awake,
-	Entering,
-	Standby,
-	Leaving
-};
 
 enum class StandbyWakeup : uint8_t {
 	None,
@@ -55,7 +40,7 @@ static constexpr uint32_t standbyIntervalMs = 1000; // for WiFi reconnect, batte
 static constexpr uint32_t standbyButtonHeldIntervalMs = 100;
 static constexpr uint32_t standbyWakeupTimeoutMs = 10000; // usually well below 1 s, but the SD card may need a few attempts
 
-static std::atomic<StandbyState> Standby_State {StandbyState::Awake};
+static std::atomic<bool> Standby_Active {false};
 static std::atomic<bool> Standby_Requested {false};
 static std::atomic<uint32_t> Standby_RequestTimestamp {0u};
 static std::atomic<StandbyWakeup> Standby_WakeupReason {StandbyWakeup::None};
@@ -75,7 +60,7 @@ bool Standby_IsAvailable(void) {
 }
 
 bool Standby_IsActive(void) {
-	return Standby_State != StandbyState::Awake;
+	return Standby_Active;
 }
 
 bool Standby_IsPending(void) {
@@ -141,20 +126,20 @@ static bool Standby_ArmWakeupPin(void) {
 #endif
 
 static uint8_t Standby_ReadButtons(void) {
-#ifdef STANDBY_WAKEUP_PIN_IS_EXPANDER
+	uint8_t pressedButtons = 0;
+#ifdef STANDBY_WAKEUP_PIN
 	if (digitalRead(WAKEUP_BUTTON) == LOW) {
-		Port_RefreshInputs();
+	#if defined(PORT_EXPANDER_ENABLE) && (PE_INTERRUPT_PIN == WAKEUP_BUTTON)
+		Port_RefreshInputs(); // some input has changed, which can also be a released button
+	#else
+		pressedButtons = standbyWakeupPinMask;
+	#endif
 	}
-	return Button_GetPressedMask();
-#elif defined(STANDBY_WAKEUP_PIN)
-	return Button_GetPressedMask() | ((digitalRead(WAKEUP_BUTTON) == LOW) ? standbyWakeupPinMask : 0);
-#else
-	return Button_GetPressedMask();
 #endif
+	return pressedButtons | Button_GetPressedMask();
 }
 
 static void Standby_SetLightSleep(bool enable) {
-#ifdef STANDBY_LIGHT_SLEEP
 	esp_pm_config_t config = {};
 	// The maximum stays the same: 240 MHz and 80/160 MHz need different PLL frequencies on the ESP32, and
 	// changing that disables the PLL the radio is running from (the WiFi connection drops).
@@ -165,13 +150,12 @@ static void Standby_SetLightSleep(bool enable) {
 	if (err != ESP_OK) {
 		Log_Printf(LOGLEVEL_ERROR, "esp_pm_configure() failed: %s", esp_err_to_name(err));
 	}
-#endif
 }
 
 static void Standby_Enter(void) {
 	Standby_WakeupReason = StandbyWakeup::None;
 	xSemaphoreTake(Standby_Signal, 0);
-	Standby_State = StandbyState::Entering;
+	Standby_Active = true;
 	Log_Println(standbyEnter, LOGLEVEL_NOTICE);
 
 	System_DisableSleepTimer();
@@ -181,7 +165,7 @@ static void Standby_Enter(void) {
 	Rfid_EnterStandby();
 	SdCard_Exit();
 	Button_EnterStandby();
-	RotaryEncoder_EnterStandby();
+	RotaryEncoder_Exit();
 #ifdef BUTTONS_LED
 	Port_Write(BUTTONS_LED, LOW, false);
 #endif
@@ -203,7 +187,6 @@ static void Standby_Enter(void) {
 #endif
 
 	Standby_StartTimestamp = millis();
-	Standby_State = StandbyState::Standby;
 	Serial.flush();
 	Standby_SetLightSleep(true);
 }
@@ -213,7 +196,6 @@ void Standby_Leave(void) {
 		return;
 	}
 	const uint32_t start = millis();
-	Standby_State = StandbyState::Leaving;
 	Standby_SetLightSleep(false);
 	Log_Printf(LOGLEVEL_NOTICE, standbyLeave, (unsigned) ((start - Standby_StartTimestamp) / 1000u));
 
@@ -224,7 +206,7 @@ void Standby_Leave(void) {
 
 	// same order as in setup()
 	Button_LeaveStandby();
-	RotaryEncoder_LeaveStandby();
+	RotaryEncoder_Init();
 	AudioPlayer_LeaveStandby();
 #ifdef BUTTONS_LED
 	Port_Write(BUTTONS_LED, HIGH, false);
@@ -235,7 +217,7 @@ void Standby_Leave(void) {
 
 	System_UpdateActivityTimer();
 	Standby_Requested = false;
-	Standby_State = StandbyState::Awake;
+	Standby_Active = false;
 	Log_Printf(LOGLEVEL_DEBUG, "Standby left within %u ms", (unsigned) (millis() - start));
 #ifdef MQTT_ENABLE
 	publishMqtt(topicSleep, "ON", false);
