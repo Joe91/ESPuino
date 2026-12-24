@@ -4208,7 +4208,7 @@
 				clearInterval(pingInterval);
 				clearInterval(getTrackProgressInterval);
 				pingInterval = setInterval(ping, 3000);
-				setTrackProgressInterval = setInterval(getTrackProgress, 1000);
+				getTrackProgressInterval = setInterval(getTrackProgress, 1000);
 				// arm the watchdog now too, so a connection that dies before its first pong
 				// arrives is still caught (not just ones that were alive at some point)
 				armConnectionWatchdog();

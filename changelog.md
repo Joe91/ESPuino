@@ -2,6 +2,8 @@
 
 ## DEV-branch
 
+* 24.12.2026: Web: fix the web interface sending more and more requests: after each reconnect it polled `/trackprogress` once more per second, until the page was reloaded. After many reconnects that could overload ESPuino up to a restart by the watchdog, which caused the next reconnect.
+
 * 29.11.2026: Hardware: the KiCad and JLCPCB files of the mini4L, the headphone PCB and the rotary encoder baseplate are now published under [Hardware](Hardware) as well. The mini4L JLCPCB files haven't been checked again, see the README there.
 
 ## Version 3.3 (29.11.2026)
