@@ -33,6 +33,18 @@ static void Cmd_HandleSleepAction(bool enable, const char *enLogMsg, const char 
 	}
 }
 
+// Buttons and cards have no separate command to switch the timer off: the same one again does that
+static void Cmd_ToggleSleepTimer(uint8_t minutes, const char *logMsg) {
+	const bool switchOff = (System_GetSleepTimerTimeStamp() > 0 && System_GetSleepTimer() == minutes);
+	System_SetSleepTimer(switchOff ? 0u : minutes);
+	Log_Println(switchOff ? modificatorSleepd : logMsg, LOGLEVEL_NOTICE);
+
+	gPlayProperties.sleepAfterCurrentTrack = false; // deactivate/overwrite if already active
+	gPlayProperties.sleepAfterPlaylist = false; // deactivate/overwrite if already active
+	gPlayProperties.playUntilTrackNumber = 0;
+	System_IndicateOk();
+}
+
 void Cmd_Action(const uint16_t mod) {
 	switch (mod) {
 		case CMD_LOCK_BUTTONS_MOD: { // Locks/unlocks all buttons
@@ -53,42 +65,22 @@ void Cmd_Action(const uint16_t mod) {
 		}
 
 		case CMD_SLEEP_TIMER_MOD_15: { // Enables/disables sleep after 15 minutes
-			System_SetSleepTimer(15u);
-
-			gPlayProperties.sleepAfterCurrentTrack = false; // deactivate/overwrite if already active
-			gPlayProperties.sleepAfterPlaylist = false; // deactivate/overwrite if already active
-			gPlayProperties.playUntilTrackNumber = 0;
-			System_IndicateOk();
+			Cmd_ToggleSleepTimer(15u, modificatorSleepTimer15);
 			break;
 		}
 
 		case CMD_SLEEP_TIMER_MOD_30: { // Enables/disables sleep after 30 minutes
-			System_SetSleepTimer(30u);
-
-			gPlayProperties.sleepAfterCurrentTrack = false; // deactivate/overwrite if already active
-			gPlayProperties.sleepAfterPlaylist = false; // deactivate/overwrite if already active
-			gPlayProperties.playUntilTrackNumber = 0;
-			System_IndicateOk();
+			Cmd_ToggleSleepTimer(30u, modificatorSleepTimer30);
 			break;
 		}
 
 		case CMD_SLEEP_TIMER_MOD_60: { // Enables/disables sleep after 60 minutes
-			System_SetSleepTimer(60u);
-
-			gPlayProperties.sleepAfterCurrentTrack = false; // deactivate/overwrite if already active
-			gPlayProperties.sleepAfterPlaylist = false; // deactivate/overwrite if already active
-			gPlayProperties.playUntilTrackNumber = 0;
-			System_IndicateOk();
+			Cmd_ToggleSleepTimer(60u, modificatorSleepTimer60);
 			break;
 		}
 
 		case CMD_SLEEP_TIMER_MOD_120: { // Enables/disables sleep after 2 hrs
-			System_SetSleepTimer(120u);
-
-			gPlayProperties.sleepAfterCurrentTrack = false; // deactivate/overwrite if already active
-			gPlayProperties.sleepAfterPlaylist = false; // deactivate/overwrite if already active
-			gPlayProperties.playUntilTrackNumber = 0;
-			System_IndicateOk();
+			Cmd_ToggleSleepTimer(120u, modificatorSleepTimer120);
 			break;
 		}
 

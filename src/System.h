@@ -25,8 +25,10 @@ void System_Restart(void);
 // poll this itself and bail out early so the request doesn't just sit there
 // until that operation finishes on its own).
 bool System_IsRestartOrSleepPending(void);
-bool System_SetSleepTimer(uint8_t minutes);
-void System_DisableSleepTimer();
+// Starts the minute-based sleep timer, also if it is already running (starts over). 0 switches it off.
+void System_SetSleepTimer(uint8_t minutes);
+// keepNightmode: another sleep mode takes over, so the night mode has to stay as it is
+void System_DisableSleepTimer(bool keepNightmode = false);
 bool System_IsSleepTimerEnabled(void);
 uint32_t System_GetSleepTimerTimeStamp(void);
 bool System_IsSleepPending(void);

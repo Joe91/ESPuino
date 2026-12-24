@@ -164,41 +164,26 @@ void System_RequestSleep(void) {
 	}
 }
 
-bool System_SetSleepTimer(uint8_t minutes) {
-	bool sleepTimerEnabled = false;
-
-	if (minutes == 0 || (System_SleepTimerStartTimestamp.load() > 0 && (System_SleepTimer == minutes))) {
-		System_SleepTimerStartTimestamp.store(0u);
-		System_SleepTimer = 0u;
-		System_SetNightmode(false);
-		Log_Println(modificatorSleepd, LOGLEVEL_NOTICE);
+void System_SetSleepTimer(uint8_t minutes) {
+	if (minutes == 0) {
+		System_DisableSleepTimer();
 	} else {
+		// in this order: the loop must not see the new duration together with the old start
 		System_SleepTimerStartTimestamp.store(millis());
 		System_SleepTimer = minutes;
-		sleepTimerEnabled = true;
-
 		System_SetNightmode(true);
-		if (minutes == 15) {
-			Log_Println(modificatorSleepTimer15, LOGLEVEL_NOTICE);
-		} else if (minutes == 30) {
-			Log_Println(modificatorSleepTimer30, LOGLEVEL_NOTICE);
-		} else if (minutes == 60) {
-			Log_Println(modificatorSleepTimer60, LOGLEVEL_NOTICE);
-		} else {
-			Log_Println(modificatorSleepTimer120, LOGLEVEL_NOTICE);
-		}
 	}
 
 #ifdef MQTT_ENABLE
-	publishMqtt(topicSleepTimer, static_cast<uint32_t>(System_GetSleepTimer()), false);
+	publishMqtt(topicSleepTimer, static_cast<uint32_t>(minutes), false);
 #endif
-
-	return sleepTimerEnabled;
 }
 
-void System_DisableSleepTimer(void) {
+void System_DisableSleepTimer(bool keepNightmode) {
 	System_SleepTimerStartTimestamp.store(0u);
-	System_SetNightmode(false);
+	if (!keepNightmode) {
+		System_SetNightmode(false);
+	}
 }
 
 void System_SetNightmode(bool enabled) {

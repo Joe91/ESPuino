@@ -2,6 +2,8 @@
 
 ## DEV-branch
 
+* 24.12.2026: MQTT: a sleep timer in minutes can now be set while nothing is playing (e.g. right after switching on), like it was already possible with buttons and cards. Sending the same value again restarts the timer instead of switching it off, a new timer always replaces the active one, `0` is no longer an error if no timer is active, and invalid values are rejected instead of switching the timer off. Buttons and cards still toggle.
+
 * 24.12.2026: MQTT: fix outdated states: `pauseplay`, `playmode` and `track` kept showing a playing track after "sleep after end of track/five tracks" (and `pauseplay` after every playlist that ended), `playmode` after a stop. When entering and leaving WiFi standby, all states are published again, so `sleep_timer` and `sleep_timer_state` no longer show a timer that has already expired.
 
 * 24.12.2026: New: WiFi standby. ESPuino stays connected to the WiFi while nearly everything else is switched off and the ESP32 sleeps between the beacons of the access point, so it can be woken up via network: playing a URL or file via REST API, opening the web interface, an MQTT command - or a button. It is ready again after about half a second. Can be started by command (187), `POST /standby` and MQTT (`STANDBY` on `sleep`), and optionally replaces deep sleep no matter how ESPuino is switched off (General -> Power, off by default); deep sleep then only protects the battery at critical voltage, if that is enabled. Only in normal mode, not with Bluetooth. See [README](README.md#wifi-standby).

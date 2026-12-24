@@ -626,6 +626,80 @@ void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_t event
 }
 #endif
 
+#ifdef MQTT_ENABLE
+// Unlike with buttons and cards, a repeated command doesn't toggle: it states what the timer should be.
+// Only one mode is active at a time, the last command wins.
+static void Mqtt_SetSleepTimer(const std::string &payload) {
+	uint8_t minutes = 0;
+	const std::errc error = std::from_chars(payload.data(), payload.data() + payload.size(), minutes).ec;
+	if (error == std::errc::result_out_of_range) {
+		minutes = std::numeric_limits<uint8_t>::max();
+	}
+
+	if (payload == "OFF" || (error == std::errc() && minutes == 0)) {
+		if (System_IsSleepTimerEnabled()) {
+			System_DisableSleepTimer();
+			gPlayProperties.sleepAfterPlaylist = false;
+			gPlayProperties.sleepAfterCurrentTrack = false;
+			gPlayProperties.playUntilTrackNumber = 0;
+			Log_Println(sleepTimerStop, LOGLEVEL_NOTICE);
+		} else {
+			Log_Println(sleepTimerAlreadyStopped, LOGLEVEL_INFO);
+		}
+		Mqtt_PublishSleepTimer();
+		System_IndicateOk();
+		return;
+	}
+
+	if (payload == "EOP" || payload == "EOT" || payload == "EO5T") {
+		if (gPlayProperties.playMode == NO_PLAYLIST || !gPlayProperties.playlist) { // needs something that can end
+			Log_Println(modificatorNotallowedWhenIdle, LOGLEVEL_INFO);
+			Mqtt_PublishSleepTimer();
+			System_IndicateError();
+			return;
+		}
+		bool afterTrack = false;
+		bool afterPlaylist = false;
+		uint16_t untilTrackNumber = 0;
+		if (payload == "EOT") {
+			afterTrack = true;
+			Log_Println(sleepTimerEOT, LOGLEVEL_NOTICE);
+		} else if (payload == "EOP") {
+			afterPlaylist = true;
+			Log_Println(sleepTimerEOP, LOGLEVEL_NOTICE);
+		} else {
+			if (gPlayProperties.currentTrackNumber + 5 < gPlayProperties.playlist->size()) {
+				untilTrackNumber = gPlayProperties.currentTrackNumber + 5;
+			} else {
+				afterPlaylist = true; // If +5 tracks is > than active playlist, take end of current playlist
+			}
+			Log_Println(sleepTimerEO5, LOGLEVEL_NOTICE);
+		}
+		gPlayProperties.sleepAfterCurrentTrack = afterTrack;
+		gPlayProperties.sleepAfterPlaylist = afterPlaylist;
+		gPlayProperties.playUntilTrackNumber = untilTrackNumber;
+		System_DisableSleepTimer(true);
+		System_SetNightmode(true);
+		publishMqtt(topicSleepTimer, payload.c_str(), false);
+		System_IndicateOk();
+		return;
+	}
+
+	if (minutes == 0) { // not a number
+		Log_Printf(LOGLEVEL_ERROR, "Invalid sleep-timer: %s", payload.c_str());
+		Mqtt_PublishSleepTimer();
+		System_IndicateError();
+		return;
+	}
+	System_SetSleepTimer(minutes);
+	gPlayProperties.sleepAfterPlaylist = false;
+	gPlayProperties.sleepAfterCurrentTrack = false;
+	gPlayProperties.playUntilTrackNumber = 0;
+	Log_Printf(LOGLEVEL_NOTICE, sleepTimerSetTo, minutes);
+	System_IndicateOk();
+}
+#endif
+
 void Mqtt_ClientCallback(const char *topic_buf, uint32_t topic_length, const char *payload_buf, uint32_t payload_length) {
 #ifdef MQTT_ENABLE
 	// If message's size is zero => discard (https://forum.espuino.de/t/mqtt-broker-verbindung-von-iobroker-schaltet-espuino-aus/3167)
@@ -690,64 +764,7 @@ void Mqtt_ClientCallback(const char *topic_buf, uint32_t topic_length, const cha
 		}
 		// Modify sleep-timer?
 		else if (reduced_topic_str == topicSleepTimer) {
-			if (gPlayProperties.playMode == NO_PLAYLIST) { // Don't allow sleep-modications if no playlist is active
-				Log_Println(modificatorNotallowedWhenIdle, LOGLEVEL_INFO);
-				publishMqtt(topicSleepTimer, static_cast<uint32_t>(0), false);
-				System_IndicateError();
-				return;
-			}
-			if (payload_str == "EOP") {
-				gPlayProperties.sleepAfterPlaylist = true;
-				Log_Println(sleepTimerEOP, LOGLEVEL_NOTICE);
-				publishMqtt(topicSleepTimer, "EOP", false);
-				System_SetNightmode(true);
-				System_IndicateOk();
-				return;
-			} else if (payload_str == "EOT") {
-				gPlayProperties.sleepAfterCurrentTrack = true;
-				Log_Println(sleepTimerEOT, LOGLEVEL_NOTICE);
-				publishMqtt(topicSleepTimer, "EOT", false);
-				System_SetNightmode(true);
-				System_IndicateOk();
-				return;
-			} else if (payload_str == "EO5T") {
-				if (gPlayProperties.playMode == NO_PLAYLIST || !gPlayProperties.playlist) {
-					Log_Println(modificatorNotallowedWhenIdle, LOGLEVEL_NOTICE);
-					System_IndicateError();
-					return;
-				}
-				if ((gPlayProperties.playlist->size() - 1) >= (gPlayProperties.currentTrackNumber + 5)) {
-					gPlayProperties.playUntilTrackNumber = gPlayProperties.currentTrackNumber + 5;
-				} else {
-					gPlayProperties.sleepAfterPlaylist = true; // If +5 tracks is > than active playlist, take end of current playlist
-				}
-				Log_Println(sleepTimerEO5, LOGLEVEL_NOTICE);
-				publishMqtt(topicSleepTimer, "EO5T", false);
-				System_SetNightmode(true);
-				System_IndicateOk();
-				return;
-			} else if (payload_str == "0") { // Disable sleep after it was active previously
-				if (System_IsSleepTimerEnabled()) {
-					System_DisableSleepTimer();
-					Log_Println(sleepTimerStop, LOGLEVEL_NOTICE);
-					System_IndicateOk();
-					System_SetNightmode(false);
-					publishMqtt(topicSleepTimer, static_cast<uint32_t>(0), false);
-					gPlayProperties.sleepAfterPlaylist = false;
-					gPlayProperties.sleepAfterCurrentTrack = false;
-					gPlayProperties.playUntilTrackNumber = 0;
-				} else {
-					Log_Println(sleepTimerAlreadyStopped, LOGLEVEL_INFO);
-					System_IndicateError();
-				}
-				return;
-			}
-			System_SetSleepTimer(toNumber<uint8_t>(payload_str));
-			Log_Printf(LOGLEVEL_NOTICE, sleepTimerSetTo, System_GetSleepTimer());
-			System_IndicateOk();
-
-			gPlayProperties.sleepAfterPlaylist = false;
-			gPlayProperties.sleepAfterCurrentTrack = false;
+			Mqtt_SetSleepTimer(payload_str);
 		}
 		// Track-control (pause/play, stop, first, last, next, previous)
 		else if (reduced_topic_str == topicTrackControl) {
