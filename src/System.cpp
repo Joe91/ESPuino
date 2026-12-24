@@ -148,15 +148,19 @@ void System_UpdateActivityTimer(void) {
 	System_LastTimeActiveTimestamp = millis();
 }
 
-void System_RequestSleep(void) {
+void System_RequestDeepSleep(void) {
 	System_GoToSleep = true;
 }
 
-void System_RequestAutomaticSleep(void) {
-	if (Standby_IsAvailable() && gPrefsSettings.getBool("standbyAuto", false)) {
+bool System_IsStandbyPreferred(void) {
+	return gPrefsSettings.getBool("standbyAuto", false);
+}
+
+void System_RequestSleep(void) {
+	if (System_IsStandbyPreferred() && Standby_IsAvailable()) {
 		Standby_Request();
 	} else {
-		System_RequestSleep();
+		System_RequestDeepSleep();
 	}
 }
 
@@ -298,7 +302,7 @@ uint8_t System_GetOperationModeFromNvs(void) {
 // Sets deep-sleep-flag if max. inactivity-time is reached
 void System_SleepHandler(void) {
 	if (Standby_IsActive() || Standby_IsPending()) {
-		return; // how long the standby may last is checked by Standby_Cyclic()
+		return;
 	}
 	uint32_t m = millis();
 	uint32_t lastActive = System_LastTimeActiveTimestamp.load();
@@ -308,14 +312,14 @@ void System_SleepHandler(void) {
 	if (System_MaxInactivityTime > 0 && m >= lastActive) {
 		if (m - lastActive >= (System_MaxInactivityTime * 60000u)) {
 			Log_Println(goToSleepDueToIdle, LOGLEVEL_INFO);
-			System_RequestAutomaticSleep();
+			System_RequestSleep();
 		}
 	}
 
 	if (sleepStart > 0 && m >= sleepStart) {
 		if (m - sleepStart >= (System_SleepTimer * 60000u)) {
 			Log_Println(goToSleepDueToTimer, LOGLEVEL_INFO);
-			System_RequestAutomaticSleep();
+			System_RequestSleep();
 		}
 	}
 

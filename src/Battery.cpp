@@ -89,7 +89,7 @@ void Battery_Cyclic(void) {
 
 		if (gPrefsSettings.getBool("shutdownBatCrit", false) && Battery_IsCritical()) {
 			Log_Println(batteryCriticalMsg, LOGLEVEL_ERROR);
-			System_RequestSleep();
+			System_RequestDeepSleep(); // not the WiFi standby, it would discharge the battery further
 		}
 
 		lastBatteryCheckTimestamp = millis();

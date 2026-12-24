@@ -509,9 +509,11 @@ void ntpTimeAvailable(struct timeval *t) {
 }
 
 static bool initialStart = true;
+static bool wasConnected = false; // at least once since the start
 // executed once after successfully connecting
 void handleWifiStateConnectionSuccess() {
 	initialStart = false;
+	wasConnected = true;
 	IPAddress myIP = WiFi.localIP();
 	String mySSID = Wlan_GetCurrentSSID();
 
@@ -1023,6 +1025,10 @@ void writeWifiStatusToNVS(bool wifiStatus) {
 
 bool Wlan_IsConnected(void) {
 	return (wifiState == WIFI_STATE_CONNECTED);
+}
+
+bool Wlan_IsConnectedOrReconnecting(void) {
+	return wifiEnabled && wasConnected && (wifiState != WIFI_STATE_AP);
 }
 
 // Enable/disable WiFi modem power-save. Power-save (WIFI_PS_MIN_MODEM, the Arduino default) saves power

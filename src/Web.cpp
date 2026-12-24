@@ -487,7 +487,7 @@ private:
 	static bool isPassive(AsyncWebServerRequest *request) {
 		static constexpr const char *passiveUrls[] = {"/ws", "/events", "/standby", "/settings", "/info", "/log", "/stats", "/debug", "/trackprogress", "/cover", "/wifistatus", "/mode"};
 		const String &url = request->url();
-		if (url == "/standby") {
+		if (url == "/standby" || (url == "/shutdown" && System_IsStandbyPreferred())) {
 			return true; // POST as well: there is nothing to do
 		}
 		if (request->method() != HTTP_GET) {
@@ -656,7 +656,8 @@ void webserverStart(void) {
 
 		// WiFi standby
 		wServer.on("/standby", HTTP_GET, [](AsyncWebServerRequest *request) {
-			request->send(200, "application/json", Standby_IsActive() ? "{\"standby\":true}" : "{\"standby\":false}");
+			// Already true on the way there: the web interface reloads as soon as the standby is over, which would end it again
+			request->send(200, "application/json", (Standby_IsActive() || Standby_IsPending()) ? "{\"standby\":true}" : "{\"standby\":false}");
 		});
 		wServer.on("/standby", HTTP_POST, [](AsyncWebServerRequest *request) {
 			if (!Standby_IsAvailable()) {
@@ -908,10 +909,6 @@ WebsocketCodeType JSONToSettings(JsonObject doc) {
 		success = success && (gPrefsSettings.putUInt("mInactiviyT", generalObj["sleepInactivity"].as<uint8_t>()) != 0);
 		if (generalObj["standbyAuto"].is<bool>()) {
 			success = success && (gPrefsSettings.putBool("standbyAuto", generalObj["standbyAuto"].as<bool>()) != 0);
-		}
-		if (generalObj["standbyMaxHours"].is<uint16_t>()) {
-			// more than 49 days don't fit into the milliseconds Standby.cpp calculates with
-			success = success && (gPrefsSettings.putUShort("standbyMaxH", std::min<uint16_t>(generalObj["standbyMaxHours"].as<uint16_t>(), 1000u)) != 0);
 		}
 		if (generalObj["rotSeekStep"].is<uint8_t>()) {
 			success = success && (gPrefsSettings.putUChar("rotSeekStep", generalObj["rotSeekStep"].as<uint8_t>()) != 0);
@@ -1407,7 +1404,6 @@ static void settingsToJSON(JsonObject obj, const String section) {
 		generalObj["maxVolumeHp"].set(gPrefsSettings.getUInt("maxVolumeHp", 21));
 		generalObj["sleepInactivity"].set(gPrefsSettings.getUInt("mInactiviyT", 10));
 		generalObj["standbyAuto"].set(gPrefsSettings.getBool("standbyAuto", false)); // WiFi standby instead of deep-sleep
-		generalObj["standbyMaxHours"].set(gPrefsSettings.getUShort("standbyMaxH", STANDBY_MAX_HOURS_DEFAULT)); // 0 = unlimited
 		generalObj["rotSeekStep"].set(gPrefsSettings.getUChar("rotSeekStep", SEEK_STEP_ROTARY_DEFAULT)); // seconds per detent when seeking via a rotary gesture
 		generalObj["jumpOffset"].set(gPrefsSettings.getUChar("jumpOffset", SEEK_STEP_BUTTON_DEFAULT)); // seconds to jump per button press when seeking
 		generalObj["playMono"].set(gPrefsSettings.getBool("playMono", false));
@@ -1593,7 +1589,6 @@ static void settingsToJSON(JsonObject obj, const String section) {
 		genSettings["maxVolumeHp"].set(18u); // gPrefsSettings.getUInt("maxVolumeHp", 0));
 		genSettings["sleepInactivity"].set(10u); // System_MaxInactivityTime
 		genSettings["standbyAuto"].set(false); // WiFi standby instead of deep-sleep
-		genSettings["standbyMaxHours"].set(STANDBY_MAX_HOURS_DEFAULT);
 		genSettings["playMono"].set(false); // PLAY_MONO_SPEAKER
 		genSettings["savePosShutdown"].set(false); // SAVE_PLAYPOS_BEFORE_SHUTDOWN
 		genSettings["savePosRfidChge"].set(false); // SAVE_PLAYPOS_WHEN_RFID_CHANGE

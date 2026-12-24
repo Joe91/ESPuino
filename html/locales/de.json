@@ -17,6 +17,7 @@
 	"darkmode": "Dunkelmodus",
 	"restartinfo": "ESPuino wird jetzt neu gestartet...<br>Die Seite lädt sich nach dem Neustart automatisch neu.",
 	"shutdowninfo": "ESPuino wird jetzt ausgeschaltet...<br>Die Seite lädt sich nach dem Wiedereinschalten automatisch neu.",
+	"standbyinfo": "ESPuino ist jetzt im WLAN-Standby.<br>Zum Einschalten die Seite neu laden, eine Taste am ESPuino drücken oder etwas abspielen.",
 	"toast": {
 		"rfidDetect": "RFID Tag mit {{rfidId}} erkannt.",
 		"success": "Aktion erfolgreich ausgeführt.",
@@ -613,11 +614,9 @@
 		"sleep": {
 			"title": "Energiesparen",
 			"inactivity": "Inaktivität nach (in Minuten)",
-			"inactivityExp": "Zeit in Minuten ohne Bedienung, nach der ESPuino automatisch in den Ruhezustand (Deep Sleep) wechselt.",
+			"inactivityExp": "Zeit in Minuten ohne Bedienung, nach der ESPuino automatisch in den Ruhezustand wechselt (Deep Sleep oder WLAN-Standby).",
 			"standbyAuto": "WLAN-Standby statt Deep Sleep",
-			"standbyAutoExp": "Legt sich ESPuino von selbst schlafen (Inaktivität, Sleep-Timer, Ende von Titel/Playlist), bleibt es im WLAN erreichbar und lässt sich über Webinterface, REST-API oder MQTT aufwecken, z.B. indem eine URL abgespielt wird. Braucht mehr Strom als Deep Sleep. Nur im normalen Modus mit verbundenem WLAN, sonst Deep Sleep. Eine RFID-Karte weckt ESPuino aus dem WLAN-Standby nicht auf.",
-			"standbyMaxHours": "Maximale Dauer des WLAN-Standbys (in Stunden)",
-			"standbyMaxHoursExp": "Danach wechselt ESPuino in den Deep Sleep, damit der Akku nicht leer wird. 0 = unbegrenzt."
+			"standbyAutoExp": "ESPuino geht dann nicht mehr in den Deep Sleep, egal wie es ausgeschaltet wird (Taste, Webinterface, MQTT, Inaktivität, Sleep-Timer). Es bleibt im WLAN erreichbar und lässt sich per Taste, Webinterface, REST-API oder MQTT aufwecken, z.B. indem eine URL abgespielt wird, aber nicht mit einer RFID-Karte. Braucht mehr Strom als Deep Sleep. Bei Akkubetrieb unbedingt auch „Bei kritischer Spannung automatisch abschalten“ aktivieren: Nur dann schützt der Deep Sleep den Akku. Im Bluetooth-Modus und ohne WLAN wird weiterhin der Deep Sleep verwendet."
 		},
 		"battery": {
 			"title": "Batterie",

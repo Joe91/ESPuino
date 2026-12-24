@@ -87,13 +87,30 @@ static void Mqtt_DeferCommand(const esp_mqtt_event_handle_t event) {
 	if (Mqtt_DeferredCommandQueue == NULL || event->topic_len <= 0 || event->data_len <= 0) {
 		return;
 	}
-	MqttDeferredCommand *command = new MqttDeferredCommand {std::string(event->topic, event->topic_len), std::string(event->data, event->data_len)};
+	const std::string topic(event->topic, event->topic_len);
+	const std::string payload(event->data, event->data_len);
+	if (topic == static_cast<const char *>(Mqtt_GetCommandTopic(topicSleep))) {
+		const bool switchOff = (payload == "OFF" || payload == "0");
+		if (payload == "STANDBY" || (switchOff && System_IsStandbyPreferred())) {
+			return; // that's what it is doing already
+		}
+	}
+	MqttDeferredCommand *command = new MqttDeferredCommand {topic, payload};
 	if (xQueueSend(Mqtt_DeferredCommandQueue, &command, 0) != pdPASS) {
 		delete command;
 	}
 	Standby_RequestWakeUp("MQTT");
 }
 #endif
+
+// If the standby replaces the deep-sleep, it is reported as OFF: an ordinary ON/OFF switch in a home automation
+// then works without knowing about the standby. That the box is still reachable is told by topicState.
+const char *Mqtt_GetSleepState(void) {
+	if (!Standby_IsActive()) {
+		return "ON";
+	}
+	return System_IsStandbyPreferred() ? "OFF" : "STANDBY";
+}
 
 // Executes the commands that woke up the box from WiFi standby
 void Mqtt_Cyclic(void) {
@@ -523,7 +540,7 @@ void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_t event
 
 			// Publish current state
 			publishMqtt(topicState, "Online", false);
-			publishMqtt(topicSleep, Standby_IsActive() ? "STANDBY" : "ON", false);
+			publishMqtt(topicSleep, Mqtt_GetSleepState(), false);
 			publishMqtt(topicTrack, gPlayProperties.title, false);
 			publishMqtt(topicCoverChanged, "", false);
 			publishMqtt(topicLoudness, static_cast<uint32_t>(AudioPlayer_GetCurrentVolume()), false);

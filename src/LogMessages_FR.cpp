@@ -55,7 +55,6 @@ const char standbyEnter[] = "Passage en veille Wi-Fi";
 const char standbyWakeup[] = "Réveil de la veille Wi-Fi par : %s";
 const char standbyLeave[] = "Sortie de la veille Wi-Fi après %u s";
 const char standbyNotAvailable[] = "La veille Wi-Fi n'est disponible qu'en mode normal avec le Wi-Fi connecté, passage en veille profonde";
-const char standbyExpired[] = "Durée maximale de la veille Wi-Fi atteinte";
 const char maxLoudnessReached[] = "Volume maximal déjà atteint !";
 const char minLoudnessReached[] = "Volume minimal déjà atteint !";
 const char errorOccured[] = "Une erreur s'est produite !";

@@ -56,7 +56,6 @@ const char standbyEnter[] = "Entering WiFi standby";
 const char standbyWakeup[] = "Wake-up from WiFi standby by: %s";
 const char standbyLeave[] = "Leaving WiFi standby after %u s";
 const char standbyNotAvailable[] = "WiFi standby is only available in normal mode with WiFi connected, going to deepsleep instead";
-const char standbyExpired[] = "Maximum duration of WiFi standby reached";
 const char maxLoudnessReached[] = "Already reached max volume!";
 const char minLoudnessReached[] = "Already reached min volume!";
 const char errorOccured[] = "Error occured!";

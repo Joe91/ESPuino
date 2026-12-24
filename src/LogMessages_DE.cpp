@@ -56,7 +56,6 @@ const char standbyEnter[] = "Gehe in WLAN-Standby";
 const char standbyWakeup[] = "Aufwecken aus WLAN-Standby durch: %s";
 const char standbyLeave[] = "Verlasse WLAN-Standby nach %u s";
 const char standbyNotAvailable[] = "WLAN-Standby ist nur im normalen Modus mit verbundenem WLAN verfügbar, gehe stattdessen in Deep Sleep";
-const char standbyExpired[] = "Maximale Dauer des WLAN-Standbys erreicht";
 const char maxLoudnessReached[] = "Maximale Lautstärke bereits erreicht!";
 const char minLoudnessReached[] = "Minimale Lautstärke bereits erreicht!";
 const char errorOccured[] = "Fehler aufgetreten!";

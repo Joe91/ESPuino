@@ -17,6 +17,7 @@
 	"darkmode": "Mode sombre",
 	"restartinfo": "ESPuino est en cours de redémarrage...<br>La page se recharge automatiquement après la fin du redémarrage.",
 	"shutdowninfo": "ESPuino est maintenant éteint...<br>La page se recharge automatiquement lorsque l'ESPuino est rallumé.",
+	"standbyinfo": "ESPuino est maintenant en veille Wi-Fi.<br>Pour l'allumer, rechargez cette page, appuyez sur un bouton d'ESPuino ou lancez une lecture.",
 	"toast": {
 		"rfidDetect": "Étiquette RFID {{rfidId}} détectée.",
 		"success": "Action effectuée avec succès.",
@@ -613,11 +614,9 @@
 		"sleep": {
 			"title": "Économie d'énergie",
 			"inactivity": "Après n minutes d'inactivité",
-			"inactivityExp": "Durée en minutes sans interaction après laquelle ESPuino passe automatiquement en veille profonde.",
+			"inactivityExp": "Durée en minutes sans interaction après laquelle ESPuino se met automatiquement en veille (veille profonde ou veille Wi-Fi).",
 			"standbyAuto": "Veille Wi-Fi au lieu de la veille profonde",
-			"standbyAutoExp": "Lorsque ESPuino se met en veille de lui-même (inactivité, minuterie, fin du titre/de la playlist), il reste joignable par Wi-Fi et peut être réveillé par l'interface web, l'API REST ou MQTT, par exemple en lisant une URL. Consomme plus que la veille profonde. Uniquement en mode normal avec le Wi-Fi connecté, sinon veille profonde. Une carte RFID ne réveille pas ESPuino de la veille Wi-Fi.",
-			"standbyMaxHours": "Durée maximale de la veille Wi-Fi (en heures)",
-			"standbyMaxHoursExp": "Passé ce délai, ESPuino passe en veille profonde pour préserver la batterie. 0 = illimité."
+			"standbyAutoExp": "ESPuino ne passe alors plus en veille profonde, quelle que soit la façon de l'éteindre (bouton, interface web, MQTT, inactivité, minuterie). Il reste joignable par Wi-Fi et peut être réveillé par un bouton, l'interface web, l'API REST ou MQTT, par exemple en lisant une URL, mais pas par une carte RFID. Consomme plus que la veille profonde. Sur batterie, activez impérativement aussi « Éteindre automatiquement en cas de tension critique » : ce n'est qu'ainsi que la veille profonde protège la batterie. En mode Bluetooth et sans Wi-Fi, la veille profonde reste utilisée."
 		},
 		"battery": {
 			"title": "Batterie",

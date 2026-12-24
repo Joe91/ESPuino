@@ -866,7 +866,9 @@ paths:
   /shutdown:
     post:
       summary: Shutdown ESPuino.
-      description: Performs a shutdown (deep-sleep) of ESPuino. No parameters required.
+      description: >-
+        Switches off ESPuino. No parameters required. It goes to deep-sleep, or
+        to WiFi standby if that is enabled as a replacement in the settings.
       responses:
         "200":
           description: Successful response for ESPuino shutdown.
@@ -876,7 +878,7 @@ paths:
       description: Doesn't wake up ESPuino.
       responses:
         "200":
-          description: Whether ESPuino is in WiFi standby.
+          description: Whether ESPuino is in WiFi standby (or about to enter it).
           content:
             application/json:
               schema:

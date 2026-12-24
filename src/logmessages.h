@@ -52,7 +52,6 @@ extern const char standbyEnter[];
 extern const char standbyWakeup[];
 extern const char standbyLeave[];
 extern const char standbyNotAvailable[];
-extern const char standbyExpired[];
 extern const char maxLoudnessReached[];
 extern const char minLoudnessReached[];
 extern const char errorOccured[];

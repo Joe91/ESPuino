@@ -17,6 +17,7 @@
 	"darkmode": "Dark Mode",
 	"restartinfo": "ESPuino is being restarted...<br>Page reloads automatically after restart finished.",
 	"shutdowninfo": "ESPuino is now switched off...<br>Page reloads automatically when the ESPuino is switched on again.",
+	"standbyinfo": "ESPuino is now in WiFi standby.<br>To switch it on, reload this page, press a button on ESPuino or play something.",
 	"toast": {
 		"rfidDetect": "RFID tag {{rfidId}} detected.",
 		"success": "Action performed successfully.",
@@ -613,11 +614,9 @@
 		"sleep": {
 			"title": "Energy saving",
 			"inactivity": "After n minutes inactivity",
-			"inactivityExp": "Time in minutes without any interaction after which ESPuino automatically goes to sleep (deep sleep).",
+			"inactivityExp": "Time in minutes without any interaction after which ESPuino automatically goes to sleep (deep sleep or WiFi standby).",
 			"standbyAuto": "WiFi standby instead of deep sleep",
-			"standbyAutoExp": "When ESPuino goes to sleep on its own (inactivity, sleep timer, end of track/playlist), it stays reachable via WiFi and can be woken up by web interface, REST API or MQTT, e.g. by playing a URL. Needs more power than deep sleep. Only in normal mode with WiFi connected, otherwise deep sleep is used. An RFID card doesn't wake up ESPuino from WiFi standby.",
-			"standbyMaxHours": "Maximum duration of WiFi standby (in hours)",
-			"standbyMaxHoursExp": "After that ESPuino goes to deep sleep to save the battery. 0 = unlimited."
+			"standbyAutoExp": "ESPuino then doesn't go to deep sleep any more, no matter how it is switched off (button, web interface, MQTT, inactivity, sleep timer). It stays reachable via WiFi and can be woken up by a button, web interface, REST API or MQTT, e.g. by playing a URL, but not by an RFID card. Needs more power than deep sleep. If ESPuino runs on battery, make sure to enable \"Automatically shut down on critical voltage\" as well: only then deep sleep protects the battery. In Bluetooth mode and without WiFi, deep sleep is still used."
 		},
 		"battery": {
 			"title": "Battery",

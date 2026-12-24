@@ -134,6 +134,8 @@ bool Wlan_SetApPassword(String);
 uint32_t Wlan_GetApTimeoutMinutes(void);
 bool Wlan_SetApTimeoutMinutes(uint32_t);
 bool Wlan_IsConnected(void);
+// Also true if the connection got lost, but is going to be re-established
+bool Wlan_IsConnectedOrReconnecting(void);
 void Wlan_SetPowerSave(bool enabled);
 void Wlan_ToggleEnable(void);
 String Wlan_GetIpAddress(void);

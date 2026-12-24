@@ -2369,19 +2369,6 @@
 									data-i18n="[data-bs-content]general.sleep.standbyAutoExp" tabindex="0"><i
 										class="fas fa-circle-question"></i></a>
 							</div>
-							<div class="row mb-2 align-items-center">
-								<div class="col-sm-4 d-flex align-items-center gap-2">
-									<label for="standbyMaxHours" class="col-form-label"
-										data-i18n="general.sleep.standbyMaxHours"></label>
-									<a class="link-secondary" data-bs-toggle="popover"
-										data-i18n="[data-bs-content]general.sleep.standbyMaxHoursExp" tabindex="0"><i
-											class="fas fa-circle-question"></i></a>
-								</div>
-								<div class="col-sm-8">
-									<input type="number" min="0" max="1000" class="form-control" id="standbyMaxHours"
-										name="standbyMaxHours" value="24" required>
-								</div>
-							</div>
 						</div>
 						</fieldset>
 					</div>
@@ -3433,10 +3420,23 @@
 			$('.modal-body').html(i18next.t("shutdowninfo"));
 			$(".modal-body").removeAttr("style");
 			new bootstrap.Modal(document.getElementById('modalInfo')).toggle();
-			setTimeout(function () {
-				tryRedirect();
-			}, 2000);
-		} /* restart */
+			setTimeout(reloadWhenSwitchedOn, 2000);
+		} /* shutdown */
+
+		// Unlike tryRedirect() this doesn't request a page: that would wake up ESPuino from WiFi standby at once.
+		async function reloadWhenSwitchedOn() {
+			try {
+				const state = await (await fetch("http://" + host + "/standby", { cache: 'no-store' })).json();
+				if (!state.standby) {
+					window.location.reload();
+					return;
+				}
+				$('.modal-body').html(i18next.t("standbyinfo"));
+			} catch (error) {
+				console.log(error); // deep sleep: not reachable until it is switched on again
+			}
+			setTimeout(reloadWhenSwitchedOn, 5000);
+		}
 		/* Firmware Upload (OTA) */
 		$('#firmwareUploadForm').submit(function (e) {
 			e.preventDefault();
@@ -4651,7 +4651,6 @@
 				$('#maxVolumeHeadphone').bootstrapSlider('setValue', genSettings.maxVolumeHp);
 				$('#inactivityTime').bootstrapSlider('setValue', genSettings.sleepInactivity);
 				$('#standbyAuto').prop('checked', genSettings.standbyAuto);
-				$('#standbyMaxHours').val(genSettings.standbyMaxHours);
 				$('#jumpOffset').val(genSettings.jumpOffset);
 				$('#rotSeekStep').val(genSettings.rotSeekStep);
 				$('#playMono').prop('checked', genSettings.playMono);
@@ -5307,7 +5306,6 @@
 					maxVolumeHp: Number($('#maxVolumeHeadphone').val()),
 					sleepInactivity: Number($('#inactivityTime').val()),
 					standbyAuto: $('#standbyAuto').prop('checked'),
-					standbyMaxHours: Number($('#standbyMaxHours').val()),
 					jumpOffset: Number($('#jumpOffset').val()),
 					rotSeekStep: Number($('#rotSeekStep').val()),
 					playMono: $('#playMono').prop('checked'),

@@ -61,7 +61,6 @@ static std::atomic<uint32_t> Standby_RequestTimestamp {0u};
 static std::atomic<StandbyWakeup> Standby_WakeupReason {StandbyWakeup::None};
 static SemaphoreHandle_t Standby_Signal = NULL; // ends the sleep of the loop() task
 static uint32_t Standby_StartTimestamp = 0;
-static uint32_t Standby_MaxDurationMs = 0; // 0 = unlimited
 static uint8_t Standby_PressedButtons = 0;
 
 // The wake-up button if it isn't connected to the port-expander; the others are bits 0-5
@@ -72,7 +71,7 @@ void Standby_Init(void) {
 }
 
 bool Standby_IsAvailable(void) {
-	return Standby_Signal != NULL && System_GetOperationMode() == OPMODE_NORMAL && Wlan_IsConnected();
+	return Standby_Signal != NULL && System_GetOperationMode() == OPMODE_NORMAL && Wlan_IsConnectedOrReconnecting();
 }
 
 bool Standby_IsActive(void) {
@@ -192,7 +191,7 @@ static void Standby_Enter(void) {
 	// of 45 us is enough).
 	Wlan_SetPowerSave(true);
 #ifdef MQTT_ENABLE
-	publishMqtt(topicSleep, "STANDBY", false);
+	publishMqtt(topicSleep, Mqtt_GetSleepState(), false);
 #endif
 
 	// Buttons that are still held from requesting the standby must not end it
@@ -203,7 +202,6 @@ static void Standby_Enter(void) {
 	esp_sleep_enable_gpio_wakeup();
 #endif
 
-	Standby_MaxDurationMs = gPrefsSettings.getUShort("standbyMaxH", STANDBY_MAX_HOURS_DEFAULT) * 3600000u;
 	Standby_StartTimestamp = millis();
 	Standby_State = StandbyState::Standby;
 	Serial.flush();
@@ -278,7 +276,7 @@ bool Standby_Cyclic(void) {
 		if (!Standby_IsAvailable()) {
 			Log_Println(standbyNotAvailable, LOGLEVEL_NOTICE);
 			Standby_Requested = false;
-			System_RequestSleep();
+			System_RequestDeepSleep();
 			return false;
 		}
 		Standby_Enter();
@@ -287,10 +285,6 @@ bool Standby_Cyclic(void) {
 	Wlan_Cyclic();
 	Web_Cyclic();
 	Battery_Cyclic();
-	if (Standby_MaxDurationMs > 0 && (millis() - Standby_StartTimestamp) >= Standby_MaxDurationMs) {
-		Log_Println(standbyExpired, LOGLEVEL_NOTICE);
-		System_RequestSleep();
-	}
 	System_Cyclic(); // heartbeat, restart and deep-sleep
 
 	if (Standby_Sleep()) {

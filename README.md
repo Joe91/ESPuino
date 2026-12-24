@@ -493,8 +493,12 @@ ESP32 sleeps between the beacons of your access point. It needs more power than 
 an idling ESPuino.
 
 - Start it with the command `WiFi standby` (button or modification card), `POST /standby` or by sending `STANDBY` to
-  the MQTT topic `topicSleep`. With *General -> Power -> WiFi standby instead of deep sleep*, ESPuino also uses it when it goes to
-  sleep on its own (inactivity, sleep timer, end of track/playlist).
+  the MQTT topic `topicSleep`.
+- With *General -> Power -> WiFi standby instead of deep sleep*, it replaces deep sleep completely, no matter how ESPuino is
+  switched off (button, web interface, MQTT, inactivity, sleep timer...). Deep sleep is only used to protect the battery then:
+  this requires *Automatically shut down on critical voltage* to be enabled as well, so make sure to do that if ESPuino runs
+  on battery! In this mode, MQTT reports the standby as `OFF` on `topicSleep`, so an ordinary on/off switch (commands and
+  states `ON`/`OFF`) in your home automation is sufficient to switch ESPuino on and off.
 - Everything that needs ESPuino to be awake wakes it up and is then executed: opening the web interface, commands
   via REST API or MQTT, or a button. For example, this wakes up ESPuino and plays a webstream:
 
@@ -503,8 +507,7 @@ an idling ESPuino.
   ```
 
 - Requests that only read a state (e.g. `GET /trackprogress`) don't wake it up. `GET /standby` tells whether it is in standby.
-- After 24 hours (configurable) ESPuino changes to deep sleep in order to save the battery.
-- Limitations: only available in normal mode with WiFi connected (otherwise deep sleep is used), and RFID cards don't
+- Limitations: only available in normal mode with WiFi (otherwise deep sleep is used), and RFID cards don't
   wake up ESPuino. With `IR_CONTROL` enabled, less power is saved because the ESP32 can't sleep.
 
 ### Backups
@@ -561,7 +564,7 @@ described as follows.
 
 | topic-variable          | range           | meaning                                                                                                                                                |
 | ----------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| topicSleep              | Cmnd: 0, OFF or STANDBY; State: ON, OFF or STANDBY | Cmnd: power off (send '0' or 'OFF') or go to [WiFi standby](#wifi-standby) (send 'STANDBY'); State: sends current power state                                                                                 |
+| topicSleep              | Cmnd: 0, OFF or STANDBY; State: ON, OFF or STANDBY | Cmnd: power off (send '0' or 'OFF') or go to [WiFi standby](#wifi-standby) (send 'STANDBY'), which 'ON' ends; State: sends current power state                                                                                 |
 | topicRfid               | Cmnd/State: 12 digits | Cmnd: emulate an RFID tag by sending a 12-digit id (e.g. `123789456089`); State: current RFID tag id                                                   |
 | topicTrack              | String          | State: current track info (e.g. "(2/10) /mp3/.../file.mp3")                                                                                         |
 | topicTrackControl       | 1 -> 9          | Cmnd: playback control (`1`=stop; `3`=play/pause; `4`=next; `5`=prev; `6`=first; `7`=last; `8`=next folder; `9`=previous folder)                     |
