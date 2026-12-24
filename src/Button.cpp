@@ -61,12 +61,31 @@ hw_timer_t *Button_Timer = NULL;
 static void IRAM_ATTR onTimer();
 static void Button_DoButtonActions(void);
 
-void Button_Init() {
+// Wake-up from deep-sleep
+static void Button_EnableWakeup(void) {
 #if (WAKEUP_BUTTON >= 0 && WAKEUP_BUTTON <= MAX_GPIO)
 	if (ESP_ERR_INVALID_ARG == esp_sleep_enable_ext0_wakeup((gpio_num_t) WAKEUP_BUTTON, 0)) {
 		Log_Printf(LOGLEVEL_ERROR, wrongWakeUpGpio, WAKEUP_BUTTON);
 	}
 #endif
+}
+
+// Creates a 100 Hz HW-timer that triggers Button_Cyclic()
+static void Button_StartTimer(void) {
+#if (defined(ESP_ARDUINO_VERSION_MAJOR) && (ESP_ARDUINO_VERSION_MAJOR >= 3))
+	Button_Timer = timerBegin(1000000); // 1 MHz
+	timerAttachInterrupt(Button_Timer, &onTimer);
+	timerAlarm(Button_Timer, 10000, true, 0); // 100 Hz
+#else
+	Button_Timer = timerBegin(0, 240, true); // Prescaler: CPU-clock in MHz
+	timerAttachInterrupt(Button_Timer, &onTimer, true);
+	timerAlarmWrite(Button_Timer, 10000, true); // 100 Hz
+	timerAlarmEnable(Button_Timer);
+#endif
+}
+
+void Button_Init() {
+	Button_EnableWakeup();
 
 #ifdef NEOPIXEL_ENABLE // Try to find button that is used for shutdown via longpress-action (only necessary for Neopixel)
 	#if (defined(BUTTON_0_ENABLE) || defined(EXPANDER_0_ENABLE)) && (BUTTON_0_LONG == CMD_SLEEPMODE)
@@ -128,18 +147,8 @@ void Button_Init() {
 	}
 #endif
 
-	// Create 1000Hz-HW-Timer (currently only used for buttons)
 	Button_TimerSemaphore = xSemaphoreCreateBinary();
-#if (defined(ESP_ARDUINO_VERSION_MAJOR) && (ESP_ARDUINO_VERSION_MAJOR >= 3))
-	Button_Timer = timerBegin(1000000); // Prescaler: CPU-clock in MHz
-	timerAttachInterrupt(Button_Timer, &onTimer);
-	timerAlarm(Button_Timer, 10000, true, 0); // 100 Hz
-#else
-	Button_Timer = timerBegin(0, 240, true); // Prescaler: CPU-clock in MHz
-	timerAttachInterrupt(Button_Timer, &onTimer, true);
-	timerAlarmWrite(Button_Timer, 10000, true); // 100 Hz
-	timerAlarmEnable(Button_Timer);
-#endif
+	Button_StartTimer();
 }
 
 // Read current state of all enabled buttons
@@ -162,6 +171,56 @@ static void Button_ReadAllStates(void) {
 #if defined(BUTTON_5_ENABLE) || defined(EXPANDER_5_ENABLE)
 	gButtons[5].currentState = Port_Read(BUTTON_5) ^ BUTTON_5_ACTIVE_STATE;
 #endif
+}
+
+uint8_t Button_GetPressedMask(void) {
+	Button_ReadAllStates();
+	uint8_t mask = 0;
+	// buttons that don't exist keep their initial state, which reads as pressed: leave them out
+#if defined(BUTTON_0_ENABLE) || defined(EXPANDER_0_ENABLE)
+	mask |= gButtons[0].currentState ? 0 : (1u << 0);
+#endif
+#if defined(BUTTON_1_ENABLE) || defined(EXPANDER_1_ENABLE)
+	mask |= gButtons[1].currentState ? 0 : (1u << 1);
+#endif
+#if defined(BUTTON_2_ENABLE) || defined(EXPANDER_2_ENABLE)
+	mask |= gButtons[2].currentState ? 0 : (1u << 2);
+#endif
+#if defined(BUTTON_3_ENABLE) || defined(EXPANDER_3_ENABLE)
+	mask |= gButtons[3].currentState ? 0 : (1u << 3);
+#endif
+#if defined(BUTTON_4_ENABLE) || defined(EXPANDER_4_ENABLE)
+	mask |= gButtons[4].currentState ? 0 : (1u << 4);
+#endif
+#if defined(BUTTON_5_ENABLE) || defined(EXPANDER_5_ENABLE)
+	mask |= gButtons[5].currentState ? 0 : (1u << 5);
+#endif
+	return mask;
+}
+
+void Button_EnterStandby(void) {
+	timerEnd(Button_Timer);
+	Button_Timer = NULL;
+#if (WAKEUP_BUTTON >= 0 && WAKEUP_BUTTON <= MAX_GPIO)
+	// ext0 would also work in light sleep, but hands the pin over to the RTC, so it couldn't be read any more
+	esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_EXT0);
+#endif
+}
+
+void Button_LeaveStandby(void) {
+	Button_EnableWakeup();
+	// The button that woke up the box may still be held: take its state over, so it only wakes up the box
+	// (like from deep-sleep) and doesn't trigger its action as well.
+	Port_RefreshInputs();
+	Button_ReadAllStates();
+	for (auto &btn : gButtons) {
+		btn.lastState = btn.currentState;
+		btn.isPressed = false;
+		btn.isReleased = false;
+		btn.usedAsModifier = false;
+		btn.firstPressedTimestamp = 0;
+	}
+	Button_StartTimer();
 }
 
 // Update press/release state for a single button with debouncing

@@ -484,7 +484,8 @@ static void Led_Task(void *parameter) {
 			Led_Strip.clear(true);
 			Led_TaskParked = true;
 			while (Led_TaskRequest != LedTaskRequest::Run) {
-				vTaskDelay(pdMS_TO_TICKS(20));
+				// woken by Led_TaskResume(); no short polling, it would keep the CPU awake in WiFi standby
+				ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1000));
 			}
 			Led_TaskParked = false;
 			// redraw the current state
@@ -1458,8 +1459,26 @@ void Led_TaskResume(void) {
 	// only a pause is resumed, never a stop: a transfer ending during the shutdown must not wake the task again
 	if (Led_TaskHandle != NULL && Led_TaskRequest == LedTaskRequest::Pause) {
 		Led_TaskRequest = LedTaskRequest::Run;
+		xTaskNotifyGive(Led_TaskHandle);
 	}
 #endif
+}
+
+void Led_EnterStandby(void) {
+	Led_TaskPause();
+#ifdef NEOPIXEL_ENABLE
+	if (Led_TaskParked) { // otherwise the task may still be using the strip
+		Led_Strip.clear();
+		Led_Strip.suspend();
+	}
+#endif
+}
+
+void Led_LeaveStandby(void) {
+#ifdef NEOPIXEL_ENABLE
+	Led_Strip.resume();
+#endif
+	Led_TaskResume();
 }
 
 // Feeds the Download animation's priority check and fill level (concept §12);

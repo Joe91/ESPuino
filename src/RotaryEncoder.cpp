@@ -43,6 +43,18 @@ void RotaryEncoder_Init(void) {
 #endif
 }
 
+void RotaryEncoder_EnterStandby(void) {
+#ifdef USEROTARY_ENABLE
+	if (encoder.isAttached()) {
+		encoder.detach();
+	}
+#endif
+}
+
+void RotaryEncoder_LeaveStandby(void) {
+	RotaryEncoder_Init();
+}
+
 // Handles volume directed by rotary encoder
 void RotaryEncoder_Cyclic(void) {
 #ifdef USEROTARY_ENABLE

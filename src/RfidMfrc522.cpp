@@ -10,6 +10,7 @@
 #include "RfidConfig.h"
 #include "System.h"
 
+#include <atomic>
 #include <esp_task_wdt.h>
 
 #if defined(RFID_READER_TYPE_RUNTIME)
@@ -36,8 +37,12 @@ static MFRC522_I2C mfrc522I2C(MFRC522_ADDR, RST_PIN, &i2cBusTwo);
 static MFRC522 mfrc522(RFID_CS, RST_PIN);
 	#endif
 
-void RfidMfrc522_Init(uint8_t readerType) {
-	rfidScanInterval = gPrefsRfid.getUShort("rfidScanIntv", 100);
+// Set when the box leaves WiFi standby via network: the reader task then skips a card that rests on the reader
+static std::atomic<bool> ignoreRestingCard {false};
+static bool standbyTaskParked = false;
+
+// Sets up the reader chip (again, after it was switched off in WiFi standby). Returns false for an unsupported type.
+static bool RfidMfrc522_InitReader(uint8_t readerType) {
 	uint8_t rfidGain = gPrefsRfid.getUChar("mfrc522Gain", 7u); // default to maximum gain
 	rfidGain = (rfidGain & 0x07) << 4; // only lower 3 bits are valid, shift to correct position for register
 	if (readerType == RfidReaderType::TYPE_MFRC522_SPI) {
@@ -58,6 +63,14 @@ void RfidMfrc522_Init(uint8_t readerType) {
 	#endif
 	} else {
 		Log_Println("RfidMfrc522_Init: unsupported reader type", LOGLEVEL_ERROR);
+		return false;
+	}
+	return true;
+}
+
+void RfidMfrc522_Init(uint8_t readerType) {
+	rfidScanInterval = gPrefsRfid.getUShort("rfidScanIntv", 100);
+	if (!RfidMfrc522_InitReader(readerType)) {
 		return;
 	}
 
@@ -121,7 +134,17 @@ static void RfidMfrc522_TaskImpl(Reader &reader) {
 		} else {
 			vTaskDelay(portTICK_PERIOD_MS * 20);
 		}
-		Rfid_TaskParkIfRequested();
+		if (Rfid_TaskParkIfRequested() && ignoreRestingCard.exchange(false)) {
+			// The reader was off, so a card resting on it looks like a new one. Send it to the HALT state,
+			// where it stays unnoticed until it is lifted and applied again.
+			for (uint8_t i = 0; i < 3; i++) {
+				if (reader.PICC_IsNewCardPresent() && reader.PICC_ReadCardSerial()) {
+					reader.PICC_HaltA();
+					reader.PCD_StopCrypto1();
+					break;
+				}
+			}
+		}
 		if (Rfid_ConsumeLastTagReset()) {
 			// An assignment changed (or the web UI started playback): the card on/near the reader may now
 			// mean something else, so it must not be treated as "same card re-applied" any more.
@@ -216,6 +239,13 @@ static void RfidMfrc522_TaskImpl(Reader &reader) {
 					} else {
 						vTaskDelay(portTICK_PERIOD_MS * 20);
 					}
+					// A card can rest here for hours: without this, a pause (upload, WiFi standby) or the
+					// shutdown would wait for the task in vain.
+					if (Rfid_TaskParkIfRequested()) {
+						consecutiveMisses = 0;
+						lastAnswerAt = millis();
+						ignoreRestingCard = false; // still known here, doesn't look like a new card
+					}
 					const uint8_t wupaStatus = RfidMfrc522_PollCardPresence(reader);
 					if (wupaStatus == static_cast<uint8_t>(Reader::STATUS_OK) || wupaStatus == static_cast<uint8_t>(Reader::STATUS_COLLISION)) {
 						consecutiveMisses = 0;
@@ -297,6 +327,32 @@ void RfidMfrc522_Exit(void) {
 }
 
 void RfidMfrc522_WakeupCheck(void) {
+}
+
+void RfidMfrc522_EnterStandby(void) {
+	if (rfidTaskHandle == NULL) {
+		return;
+	}
+	standbyTaskParked = Rfid_TaskPauseAndWait(1000);
+	if (!standbyTaskParked) {
+		Log_Println("RFID task didn't pause in time", LOGLEVEL_ERROR);
+		return;
+	}
+	if (RfidConfig_GetReaderType() == RfidReaderType::TYPE_MFRC522_I2C) {
+		return;
+	}
+	mfrc522.PCD_SoftPowerDown();
+}
+
+void RfidMfrc522_LeaveStandby(bool ignoreCard) {
+	if (rfidTaskHandle == NULL) {
+		return;
+	}
+	if (standbyTaskParked) {
+		RfidMfrc522_InitReader(RfidConfig_GetReaderType());
+		ignoreRestingCard = ignoreCard;
+	}
+	Rfid_TaskResume();
 }
 
 #endif

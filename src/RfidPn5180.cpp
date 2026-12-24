@@ -104,6 +104,7 @@ static bool Rfid_Pn5180LpcdEnabled(void) {
 void Rfid_EnableLpcd(void);
 void RfidPn5180_WakeupCheck(void);
 static std::atomic<bool> enabledLpcdShutdown {false}; // Indicates if LPCD should be activated as part of the shutdown-process
+static std::atomic<bool> reinitAfterStandby {false}; // The reader was switched off in WiFi standby and has to be set up again
 static constexpr uint32_t lpcdShutdownTimeoutMs = 3000; // arming LPCD takes a few PN5180 commands (each with a 100 ms timeout)
 
 void Rfid_SetLpcdShutdownStatus(bool lpcdStatus) {
@@ -281,7 +282,9 @@ void RfidPn5180_Task(void *parameter) {
 				vTaskDelay(portTICK_PERIOD_MS * 100u); // there's no way back if shutdown was initiated
 			}
 		}
-		Rfid_TaskParkIfRequested();
+		if (Rfid_TaskParkIfRequested() && reinitAfterStandby.exchange(false)) {
+			stateMachine = RFID_PN5180_STATE_INIT;
+		}
 		String cardIdString;
 		bool cardReceived = false;
 		bool sameCardReapplied = false;
@@ -572,6 +575,26 @@ void RfidPn5180_Exit(void) {
 		Log_Println("RFID task didn't stop in time", LOGLEVEL_ERROR);
 	}
 	rfidTaskHandle = NULL;
+}
+
+// WiFi standby. LPCD is not armed here: it only makes sense together with deep-sleep.
+void RfidPn5180_EnterStandby(void) {
+	if (rfidTaskHandle == NULL) {
+		return;
+	}
+	if (!Rfid_TaskPauseAndWait(1000)) {
+		Log_Println("RFID task didn't pause in time", LOGLEVEL_ERROR);
+		return;
+	}
+	#if (RFID_RST >= 0 && RFID_RST <= MAX_GPIO)
+	// Held in reset, the PN5180 is in its hard power-down
+	digitalWrite(RFID_RST, LOW);
+	#endif
+	reinitAfterStandby = true;
+}
+
+void RfidPn5180_LeaveStandby(void) {
+	Rfid_TaskResume();
 }
 
 // Handles activation of LPCD (while shutdown is in progress)

@@ -121,6 +121,11 @@ public:
 	// Sets all LEDs to black; with writeData the strip is updated and the transfer completed
 	void clear(bool writeData = false);
 	bool usesSpi() const { return mBackend == Backend::Spi; }
+	// Releases the output peripheral: while the bus is kept (SPI) or the channel is enabled (RMT), the
+	// driver holds a power management lock that keeps the chip out of light sleep. No show()/clear()
+	// between suspend() and resume().
+	void suspend();
+	void resume();
 
 private:
 	enum class Backend : uint8_t {
@@ -146,6 +151,7 @@ private:
 	uint32_t mLastShowUs = 0;
 	uint32_t mLastSentMs = 0;
 	bool mTransferPending = false;
+	bool mSuspended = false;
 	uint8_t *mFrame = nullptr; // scaled and ordered bytes of the last frame (only read by the CPU)
 	uint8_t *mRmtBuffer = nullptr; // copy of mFrame being sent via RMT
 	uint8_t *mSpiBuffer = nullptr; // frame encoded as SPI bit stream (DMA capable)

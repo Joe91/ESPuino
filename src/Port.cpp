@@ -375,6 +375,11 @@ void Port_ExpanderHandler(void) {
 // Make sure ports are read finally at shutdown in order to clear any active IRQs that could cause re-wakeup immediately
 void Port_Exit(void) {
 	Port_MakeSomeChannelsOutputForShutdown();
+	Port_RefreshInputs();
+}
+
+void Port_RefreshInputs(void) {
+	Port_AllowReadFromPortExpander = true; // the interrupt was consumed here, Port_ExpanderHandler() has to arm it again
 	i2cBusTwo.beginTransmission(expanderI2cAddress);
 	i2cBusTwo.write(0x00); // Pointer to input-registers...
 	i2cBusTwo.endTransmission();
@@ -410,4 +415,10 @@ void IRAM_ATTR PORT_ExpanderISR(void) {
 	}
 }
 	#endif
+#else
+void Port_Exit(void) {
+}
+
+void Port_RefreshInputs(void) {
+}
 #endif

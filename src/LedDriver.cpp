@@ -332,6 +332,31 @@ void LedDriver::show() {
 	transmit(false);
 }
 
+void LedDriver::suspend() {
+	if (mSuspended || (mBackend == Backend::None)) {
+		return;
+	}
+	waitDone();
+	if (mBackend == Backend::Spi) {
+		spi_device_release_bus(mSpiDevice);
+	} else {
+		rmt_disable(mRmtChannel);
+	}
+	mSuspended = true;
+}
+
+void LedDriver::resume() {
+	if (!mSuspended) {
+		return;
+	}
+	if (mBackend == Backend::Spi) {
+		spi_device_acquire_bus(mSpiDevice, portMAX_DELAY);
+	} else {
+		rmt_enable(mRmtChannel);
+	}
+	mSuspended = false;
+}
+
 void LedDriver::clear(bool writeData) {
 	if (mLeds == nullptr) {
 		return;

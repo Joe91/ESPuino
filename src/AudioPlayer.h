@@ -71,6 +71,9 @@ void AudioPlayer_NotifyUploadEnd(void);
 
 void AudioPlayer_Init(void);
 void AudioPlayer_Exit(void);
+// WiFi standby (loop() task only): stops playback and removes the audio object, everything else stays as it is
+void AudioPlayer_EnterStandby(void);
+void AudioPlayer_LeaveStandby(void);
 void AudioPlayer_Cyclic(void);
 void AudioPlayer_Loop(void);
 uint8_t AudioPlayer_GetRepeatMode(void);
@@ -79,6 +82,7 @@ void AudioPlayer_SetEqualizer(const int8_t gainLowPass, const int8_t gainBandPas
 void AudioPlayer_SetPlaylist(const char *_itemToPlay, const uint32_t _lastPlayPos, const uint32_t _playMode, const uint16_t _trackLastPlayed); // loop() task only
 // From any other task: queues the request, AudioPlayer_Cyclic() starts it. False if the path is too long.
 bool AudioPlayer_RequestPlaylist(const char *_itemToPlay, const uint32_t _playMode);
+bool AudioPlayer_IsPlaylistRequested(void); // A request is queued, but not started yet
 void AudioPlayer_SetTrackControl(const uint8_t trackCommand);
 // loop() task only: picked up by the very next AudioPlayer_Loop() instead of queueing up behind pending commands
 void AudioPlayer_SetTrackControlNow(const uint8_t trackCommand);

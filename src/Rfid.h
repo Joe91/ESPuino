@@ -17,8 +17,15 @@ void Rfid_Exit(void);
 void Rfid_TaskPause(void);
 void Rfid_TaskResume(void);
 void Rfid_TaskReset(void);
-// Reader-task internal: parks the calling reader task while a pause/stop is requested.
-void Rfid_TaskParkIfRequested(void);
+// Reader-task internal: parks the calling reader task while a pause/stop is requested. Returns true if it was parked.
+bool Rfid_TaskParkIfRequested(void);
+// Pauses the reader task and waits up to timeoutMs for it. Returns true if it is parked.
+bool Rfid_TaskPauseAndWait(uint32_t timeoutMs);
+// WiFi standby: reader task parked and reader switched off. If a card rests on the reader while the box
+// wakes up, ignoreRestingCard keeps it from starting playback (wake-up via network: something else is
+// about to be played).
+void Rfid_EnterStandby(void);
+void Rfid_LeaveStandby(bool ignoreRestingCard);
 // Asks the reader task to park and waits up to timeoutMs for it. Returns true if it is parked.
 bool Rfid_TaskStop(uint32_t timeoutMs);
 void Rfid_WakeupCheck(void);

@@ -108,6 +108,9 @@ uint8_t Led_GetBrightness(void);
 void Led_SetBrightness(uint8_t value);
 void Led_TaskPause(void);
 void Led_TaskResume(void);
+// WiFi standby: LEDs off, LED task parked and the output peripheral released
+void Led_EnterStandby(void);
+void Led_LeaveStandby(void);
 void Led_ShowOtaProgress(uint8_t percent);
 void Led_SetDownloadProgress(bool active, uint8_t percent = 0);
 

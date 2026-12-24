@@ -12,6 +12,8 @@ extern void RfidMfrc522_Cyclic(void);
 extern void RfidMfrc522_Exit(void);
 extern void RfidMfrc522_TaskReset(void);
 extern void RfidMfrc522_WakeupCheck(void);
+extern void RfidMfrc522_EnterStandby(void);
+extern void RfidMfrc522_LeaveStandby(bool ignoreRestingCard);
 
 extern void RfidPn5180_Init(void);
 extern void RfidPn5180_WakeupHandling(void);
@@ -20,6 +22,8 @@ extern void RfidPn5180_Cyclic(void);
 extern void RfidPn5180_Exit(void);
 extern void RfidPn5180_TaskReset(void);
 extern void RfidPn5180_WakeupCheck(void);
+extern void RfidPn5180_EnterStandby(void);
+extern void RfidPn5180_LeaveStandby(void);
 
 TaskHandle_t rfidTaskHandle = NULL;
 
@@ -77,6 +81,27 @@ void Rfid_Exit(void) {
 		RfidPn5180_Exit();
 	} else {
 		RfidMfrc522_Exit();
+	}
+#endif
+}
+
+void Rfid_EnterStandby(void) {
+#if defined(RFID_READER_TYPE_RUNTIME)
+	if (RfidConfig_GetReaderType() == RfidReaderType::TYPE_PN5180) {
+		RfidPn5180_EnterStandby();
+	} else {
+		RfidMfrc522_EnterStandby();
+	}
+#endif
+}
+
+void Rfid_LeaveStandby(bool ignoreRestingCard) {
+#if defined(RFID_READER_TYPE_RUNTIME)
+	if (RfidConfig_GetReaderType() == RfidReaderType::TYPE_PN5180) {
+		// the PN5180 task remembers a resting card itself and doesn't report it again
+		RfidPn5180_LeaveStandby();
+	} else {
+		RfidMfrc522_LeaveStandby(ignoreRestingCard);
 	}
 #endif
 }

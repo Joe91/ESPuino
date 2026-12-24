@@ -49,6 +49,7 @@ void SdCard_Init(void) {
 	return;
 #endif
 	uint32_t failedMounts = 0;
+	const uint32_t startTimestamp = millis(); // not necessarily boot: also called when leaving WiFi standby
 
 #ifndef SINGLE_SPI_ENABLE
 	#ifdef SD_MMC_1BIT_MODE
@@ -78,7 +79,7 @@ void SdCard_Init(void) {
 			SdCard_PowerCycle();
 		}
 #ifdef SHUTDOWN_IF_SD_BOOT_FAILS
-		if (millis() >= deepsleepTimeAfterBootFails * 1000) {
+		if (millis() - startTimestamp >= deepsleepTimeAfterBootFails * 1000) {
 			Log_Println(sdBootFailedDeepsleep, LOGLEVEL_ERROR);
 			Led_Exit();
 			// Switch the peripherals off like the regular deep-sleep does. Otherwise the stuck card stays

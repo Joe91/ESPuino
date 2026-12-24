@@ -193,19 +193,20 @@ enum class RfidTaskRequest : uint8_t {
 static std::atomic<RfidTaskRequest> Rfid_TaskRequest {RfidTaskRequest::Run};
 static std::atomic<bool> Rfid_TaskParked {false};
 
-void Rfid_TaskParkIfRequested(void) {
+bool Rfid_TaskParkIfRequested(void) {
 	if (Rfid_TaskRequest == RfidTaskRequest::Run) {
-		return;
+		return false;
 	}
 	Rfid_TaskParked = true;
 	while (Rfid_TaskRequest != RfidTaskRequest::Run) {
-		vTaskDelay(pdMS_TO_TICKS(20));
+		// woken by Rfid_TaskResume(); no short polling, it would keep the CPU awake in WiFi standby
+		ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1000));
 	}
 	Rfid_TaskParked = false;
+	return true;
 }
 
-bool Rfid_TaskStop(uint32_t timeoutMs) {
-	Rfid_TaskRequest = RfidTaskRequest::Stop;
+static bool Rfid_WaitParked(uint32_t timeoutMs) {
 	const uint32_t start = millis();
 	while (!Rfid_TaskParked) {
 		if ((millis() - start) >= timeoutMs) {
@@ -214,6 +215,16 @@ bool Rfid_TaskStop(uint32_t timeoutMs) {
 		vTaskDelay(pdMS_TO_TICKS(5));
 	}
 	return true;
+}
+
+bool Rfid_TaskStop(uint32_t timeoutMs) {
+	Rfid_TaskRequest = RfidTaskRequest::Stop;
+	return Rfid_WaitParked(timeoutMs);
+}
+
+bool Rfid_TaskPauseAndWait(uint32_t timeoutMs) {
+	Rfid_TaskPause();
+	return Rfid_WaitParked(timeoutMs);
 }
 
 void Rfid_TaskPause(void) {
@@ -229,6 +240,7 @@ void Rfid_TaskResume(void) {
 	if (rfidTaskHandle != NULL && Rfid_TaskRequest == RfidTaskRequest::Pause) {
 		Rfid_TaskReset(); // Reset state machine to initial state
 		Rfid_TaskRequest = RfidTaskRequest::Run;
+		xTaskNotifyGive(rfidTaskHandle);
 	}
 #endif
 }
