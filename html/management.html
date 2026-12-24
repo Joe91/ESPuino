@@ -2362,6 +2362,26 @@
 									</div>
 								</div>
 							</div>
+							<div class="d-flex gap-2 mb-2">
+								<input type="checkbox" id="standbyAuto" name="standbyAuto" value="false">
+								<label for="standbyAuto" data-i18n="general.sleep.standbyAuto"></label>
+								<a class="link-secondary" data-bs-toggle="popover"
+									data-i18n="[data-bs-content]general.sleep.standbyAutoExp" tabindex="0"><i
+										class="fas fa-circle-question"></i></a>
+							</div>
+							<div class="row mb-2 align-items-center">
+								<div class="col-sm-4 d-flex align-items-center gap-2">
+									<label for="standbyMaxHours" class="col-form-label"
+										data-i18n="general.sleep.standbyMaxHours"></label>
+									<a class="link-secondary" data-bs-toggle="popover"
+										data-i18n="[data-bs-content]general.sleep.standbyMaxHoursExp" tabindex="0"><i
+											class="fas fa-circle-question"></i></a>
+								</div>
+								<div class="col-sm-8">
+									<input type="number" min="0" max="1000" class="form-control" id="standbyMaxHours"
+										name="standbyMaxHours" value="24" required>
+								</div>
+							</div>
 						</div>
 						</fieldset>
 					</div>
@@ -4630,6 +4650,8 @@
 				$('#maxVolumeSpeaker').bootstrapSlider('setValue', genSettings.maxVolumeSp);
 				$('#maxVolumeHeadphone').bootstrapSlider('setValue', genSettings.maxVolumeHp);
 				$('#inactivityTime').bootstrapSlider('setValue', genSettings.sleepInactivity);
+				$('#standbyAuto').prop('checked', genSettings.standbyAuto);
+				$('#standbyMaxHours').val(genSettings.standbyMaxHours);
 				$('#jumpOffset').val(genSettings.jumpOffset);
 				$('#rotSeekStep').val(genSettings.rotSeekStep);
 				$('#playMono').prop('checked', genSettings.playMono);
@@ -5284,6 +5306,8 @@
 					maxVolumeSp: Number($('#maxVolumeSpeaker').val()),
 					maxVolumeHp: Number($('#maxVolumeHeadphone').val()),
 					sleepInactivity: Number($('#inactivityTime').val()),
+					standbyAuto: $('#standbyAuto').prop('checked'),
+					standbyMaxHours: Number($('#standbyMaxHours').val()),
 					jumpOffset: Number($('#jumpOffset').val()),
 					rotSeekStep: Number($('#rotSeekStep').val()),
 					playMono: $('#playMono').prop('checked'),
@@ -6181,7 +6205,7 @@
 			const cmdElem = document.createElement('select');
 			const cmdNothing = addOption(cmdElem, 0);
 			cmdNothing.setAttribute('data-i18n', "settingsex.buttons.noaction");
-			const cmds = [170, 171, 172, 173, 174, 184, 185, 175, 176, 177, 178, 179, 180, 181, 182, 183, 199, 130, 140, 141, 142, 150, 151, 152, 153, 154, 155, 120, 100, 101, 102, 103, 104, 105, 106, 107, 110, 111, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250];
+			const cmds = [170, 171, 172, 173, 174, 184, 185, 175, 176, 177, 178, 179, 187, 180, 181, 182, 183, 199, 130, 140, 141, 142, 150, 151, 152, 153, 154, 155, 120, 100, 101, 102, 103, 104, 105, 106, 107, 110, 111, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250];
 			for (const cmd of cmds) {
 				const opt = addOption(cmdElem, cmd);
 				if ([140, 141, 142].includes(cmd)) {
@@ -6202,7 +6226,7 @@
 
 			/* The <select /> that houses all commands for the modification selectors */
 			const modElem = document.createElement('select');
-			const mods = [100, 179, 101, 102, 103, 104, 105, 106, 107, 110, 111, 120, 130, 140, 141, 142, 150, 151, 152, 153, 154, 155, 0, 170, 171, 172, 173, 174, 184, 185, 180, 181, 176, 177, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250];
+			const mods = [100, 179, 187, 101, 102, 103, 104, 105, 106, 107, 110, 111, 120, 130, 140, 141, 142, 150, 151, 152, 153, 154, 155, 0, 170, 171, 172, 173, 174, 184, 185, 180, 181, 176, 177, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250];
 			for (const mod of mods) {
 				const opt = addOption(modElem, mod);
 				if ([140, 141, 142].includes(mod)) {

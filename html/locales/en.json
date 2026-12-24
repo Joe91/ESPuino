@@ -380,6 +380,7 @@
 					"184": "📁 Jump to next folder",
 					"185": "📁 Jump to previous folder",
 					"186": "🎯 Seek preview (turn to scrub, commits on release/idle)",
+					"187": "💤 WiFi standby (can be woken up via network)",
 					"199": "📊 Display task load (console)",
 					"241": "🏷 Play virtual RFID-card 01",
 					"242": "🏷 Play virtual RFID-card 02",
@@ -610,9 +611,13 @@
 			"atmomodeExp": "LED brightness in ambient light mode (Atmolight)."
 		},
 		"sleep": {
-			"title": "Deep Sleep",
+			"title": "Energy saving",
 			"inactivity": "After n minutes inactivity",
-			"inactivityExp": "Time in minutes without any interaction after which ESPuino automatically goes to sleep (deep sleep)."
+			"inactivityExp": "Time in minutes without any interaction after which ESPuino automatically goes to sleep (deep sleep).",
+			"standbyAuto": "WiFi standby instead of deep sleep",
+			"standbyAutoExp": "When ESPuino goes to sleep on its own (inactivity, sleep timer, end of track/playlist), it stays reachable via WiFi and can be woken up by web interface, REST API or MQTT, e.g. by playing a URL. Needs more power than deep sleep. Only in normal mode with WiFi connected, otherwise deep sleep is used. An RFID card doesn't wake up ESPuino from WiFi standby.",
+			"standbyMaxHours": "Maximum duration of WiFi standby (in hours)",
+			"standbyMaxHoursExp": "After that ESPuino goes to deep sleep to save the battery. 0 = unlimited."
 		},
 		"battery": {
 			"title": "Battery",

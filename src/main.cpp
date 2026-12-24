@@ -24,6 +24,7 @@
 #include "RfidConfig.h"
 #include "RotaryEncoder.h"
 #include "SdCard.h"
+#include "Standby.h"
 #include "System.h"
 #include "Web.h"
 #include "Wlan.h"
@@ -115,6 +116,7 @@ void recoverLastRfidPlayedFromNvs(bool force) {
 void setup() {
 	Log_Init();
 	Queues_Init();
+	Standby_Init();
 
 	// Make sure all wakeups can be enabled *before* initializing RFID, which can enter sleep immediately
 	Button_Init(); // To preseed internal button-storage with values
@@ -221,6 +223,10 @@ void setup() {
 }
 
 void loop() {
+	if (Standby_Cyclic()) {
+		return; // WiFi standby: nearly everything is switched off
+	}
+	Mqtt_Cyclic();
 	Wlan_Cyclic();
 	Web_Cyclic();
 	if (OPMODE_BLUETOOTH_SINK == System_GetOperationMode()) {

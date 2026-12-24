@@ -220,7 +220,7 @@
 		constexpr const char device_id[] = "ESPuino-<MAC>";        // Name that is used for MQTT
 		constexpr const char setter_token[] = "set";        		// Word to identify command-topics
 		// Topics (settable)
-		constexpr const char topicSleep[] = "sleep";           // Cmnd/State: power off (Cmnd '0' or 'OFF' to shutdown), State: ON/OFF
+		constexpr const char topicSleep[] = "sleep";           // Cmnd/State: power off (Cmnd '0' or 'OFF' to shutdown, 'STANDBY' for WiFi standby), State: ON/OFF/STANDBY
 		constexpr const char topicRfid[] = "rfid";            // Cmnd/State: emulate an RFID tag (Cmnd: 12-digit id), State: current RFID tag id
 		constexpr const char topicTrackControl[] = "trackcontrol"; // Cmnd: playback control (1=stop,3=play/pause,4=next,5=prev,6=first,7=last,8=next folder,9=prev folder)
 		constexpr const char topicLoudness[] = "loudness";    // Cmnd/State: set / report volume (numeric)

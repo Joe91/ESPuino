@@ -870,6 +870,41 @@ paths:
       responses:
         "200":
           description: Successful response for ESPuino shutdown.
+  /standby:
+    get:
+      summary: Get the state of the WiFi standby.
+      description: Doesn't wake up ESPuino.
+      responses:
+        "200":
+          description: Whether ESPuino is in WiFi standby.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  standby:
+                    type: boolean
+    post:
+      summary: Send ESPuino to WiFi standby.
+      description: >-
+        Switches off nearly everything except WiFi. ESPuino stays reachable and
+        wakes up on any request that needs it to be awake, e.g. POST
+        /exploreraudio, which is then executed. Requests that just read a state
+        (GET on /standby, /settings, /info, /log, /stats, /debug, /trackprogress, /cover,
+        /wifistatus and /mode) are answered without waking it up. If ESPuino
+        doesn't wake up in time, the request is answered with 503.
+      responses:
+        "200":
+          description: ESPuino goes to WiFi standby, or already is in it.
+        "409":
+          description: Not available (Bluetooth mode, or not connected to a WiFi).
+  /wakeup:
+    post:
+      summary: Wake up ESPuino from WiFi standby.
+      description: Answered as soon as ESPuino is awake. Also resets the inactivity timer.
+      responses:
+        "200":
+          description: ESPuino is awake.
   /rfidnvserase:
     post:
       summary: Erase RFID assignments from NVS.

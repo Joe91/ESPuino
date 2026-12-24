@@ -2,6 +2,8 @@
 
 ## DEV-branch
 
+* 24.12.2026: New: WiFi standby. ESPuino stays connected to the WiFi while nearly everything else is switched off and the ESP32 sleeps between the beacons of the access point, so it can be woken up via network: playing a URL or file via REST API, opening the web interface, an MQTT command - or a button. It is ready again after about half a second. Can be started by command (187), `POST /standby` and MQTT (`STANDBY` on `sleep`), and optionally replaces deep sleep when ESPuino goes to sleep on its own (General -> Power, off by default). After 24 hours (configurable) it changes to deep sleep. Only in normal mode, not with Bluetooth. See [README](README.md#wifi-standby).
+
 * 24.12.2026: Web: fix the web interface sending more and more requests: after each reconnect it polled `/trackprogress` once more per second, until the page was reloaded. After many reconnects that could overload ESPuino up to a restart by the watchdog, which caused the next reconnect.
 
 * 29.11.2026: Hardware: the KiCad and JLCPCB files of the mini4L, the headphone PCB and the rotary encoder baseplate are now published under [Hardware](Hardware) as well. The mini4L JLCPCB files haven't been checked again, see the README there.

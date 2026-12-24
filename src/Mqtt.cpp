@@ -8,6 +8,7 @@
 #include "Log.h"
 #include "MemX.h"
 #include "Queues.h"
+#include "Standby.h"
 #include "System.h"
 #include "Wlan.h"
 #include "gitrevision.h"
@@ -71,6 +72,39 @@ struct MqttTopic {
 static MqttTopic Mqtt_GetStateTopic(const char *topic);
 static MqttTopic Mqtt_GetCommandTopic(const char *topic);
 #endif
+
+#ifdef MQTT_ENABLE
+// A command that arrives in WiFi standby has to wait until the box is awake. The MQTT task can't do that
+// itself: it holds the lock of the client while it handles an event, and the main loop, which does the
+// wake-up, would block on it with its next publish. So the command is handed over to the main loop.
+struct MqttDeferredCommand {
+	std::string topic;
+	std::string payload;
+};
+static QueueHandle_t Mqtt_DeferredCommandQueue = NULL;
+
+static void Mqtt_DeferCommand(const esp_mqtt_event_handle_t event) {
+	if (Mqtt_DeferredCommandQueue == NULL || event->topic_len <= 0 || event->data_len <= 0) {
+		return;
+	}
+	MqttDeferredCommand *command = new MqttDeferredCommand {std::string(event->topic, event->topic_len), std::string(event->data, event->data_len)};
+	if (xQueueSend(Mqtt_DeferredCommandQueue, &command, 0) != pdPASS) {
+		delete command;
+	}
+	Standby_RequestWakeUp("MQTT");
+}
+#endif
+
+// Executes the commands that woke up the box from WiFi standby
+void Mqtt_Cyclic(void) {
+#ifdef MQTT_ENABLE
+	MqttDeferredCommand *command = nullptr;
+	while (Mqtt_DeferredCommandQueue != NULL && xQueueReceive(Mqtt_DeferredCommandQueue, &command, 0) == pdPASS) {
+		Mqtt_ClientCallback(command->topic.data(), command->topic.length(), command->payload.data(), command->payload.length());
+		delete command;
+	}
+#endif
+}
 
 void Mqtt_Init() {
 #ifdef MQTT_ENABLE
@@ -177,6 +211,8 @@ void Mqtt_Init() {
 
 	// Only enable MQTT if requested
 	if (Mqtt_Enabled) {
+		Mqtt_DeferredCommandQueue = xQueueCreate(8, sizeof(MqttDeferredCommand *));
+
 		esp_mqtt_client_config_t mqtt_cfg = {};
 
 		mqtt_cfg.credentials.client_id = gMqttClientId.c_str();
@@ -487,7 +523,7 @@ void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_t event
 
 			// Publish current state
 			publishMqtt(topicState, "Online", false);
-			publishMqtt(topicSleep, "ON", false);
+			publishMqtt(topicSleep, Standby_IsActive() ? "STANDBY" : "ON", false);
 			publishMqtt(topicTrack, gPlayProperties.title, false);
 			publishMqtt(topicCoverChanged, "", false);
 			publishMqtt(topicLoudness, static_cast<uint32_t>(AudioPlayer_GetCurrentVolume()), false);
@@ -546,6 +582,10 @@ void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_t event
 			break;
 		}
 		case MQTT_EVENT_DATA: {
+			if (Standby_IsActive()) {
+				Mqtt_DeferCommand(event);
+				break;
+			}
 			Mqtt_ClientCallback(event->topic, event->topic_len, event->data, event->data_len);
 			break;
 		}
@@ -605,6 +645,8 @@ void Mqtt_ClientCallback(const char *topic_buf, uint32_t topic_length, const cha
 		if (reduced_topic_str == topicSleep) {
 			if (payload_str == "OFF" || payload_str == "0") {
 				System_RequestSleep();
+			} else if (payload_str == "STANDBY") {
+				Standby_Request();
 			}
 		}
 		// New track to play? Take RFID-ID as input

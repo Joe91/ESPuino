@@ -380,6 +380,7 @@
 					"184": "📁 Passer au dossier suivant",
 					"185": "📁 Passer au dossier précédent",
 					"186": "🎯 Aperçu de recherche (tourner pour naviguer, valide au relâchement/immobilité)",
+					"187": "💤 Veille Wi-Fi (réveil possible par le réseau)",
 					"199": "📊 Affichage de la charge de travail (console)",
 					"241": "🏷 Lire la carte RFID virtuelle 01",
 					"242": "🏷 Lire la carte RFID virtuelle 02",
@@ -610,9 +611,13 @@
 			"atmomodeExp": "Luminosité des LED en mode lumière d'ambiance (Atmolight)."
 		},
 		"sleep": {
-			"title": "Veille profonde",
+			"title": "Économie d'énergie",
 			"inactivity": "Après n minutes d'inactivité",
-			"inactivityExp": "Durée en minutes sans interaction après laquelle ESPuino passe automatiquement en veille profonde."
+			"inactivityExp": "Durée en minutes sans interaction après laquelle ESPuino passe automatiquement en veille profonde.",
+			"standbyAuto": "Veille Wi-Fi au lieu de la veille profonde",
+			"standbyAutoExp": "Lorsque ESPuino se met en veille de lui-même (inactivité, minuterie, fin du titre/de la playlist), il reste joignable par Wi-Fi et peut être réveillé par l'interface web, l'API REST ou MQTT, par exemple en lisant une URL. Consomme plus que la veille profonde. Uniquement en mode normal avec le Wi-Fi connecté, sinon veille profonde. Une carte RFID ne réveille pas ESPuino de la veille Wi-Fi.",
+			"standbyMaxHours": "Durée maximale de la veille Wi-Fi (en heures)",
+			"standbyMaxHoursExp": "Passé ce délai, ESPuino passe en veille profonde pour préserver la batterie. 0 = illimité."
 		},
 		"battery": {
 			"title": "Batterie",

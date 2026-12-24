@@ -380,6 +380,7 @@
 					"184": "📁 Springe zum nächsten Ordner",
 					"185": "📁 Springe zum vorherigen Ordner",
 					"186": "🎯 Positionsvorschau (drehen zum Positionieren, wird bei Loslassen/Stillstand übernommen)",
+					"187": "💤 WLAN-Standby (über das Netzwerk aufweckbar)",
 					"199": "📊 Taskauslastung anzeigen (Konsole)",
 					"241": "🏷 Spiele virtuelle RFID-Karte 01",
 					"242": "🏷 Spiele virtuelle RFID-Karte 02",
@@ -610,9 +611,13 @@
 			"atmomodeExp": "LED-Helligkeit im Ambient-Light-Modus (Atmolight)."
 		},
 		"sleep": {
-			"title": "Deep Sleep",
+			"title": "Energiesparen",
 			"inactivity": "Inaktivität nach (in Minuten)",
-			"inactivityExp": "Zeit in Minuten ohne Bedienung, nach der ESPuino automatisch in den Ruhezustand (Deep Sleep) wechselt."
+			"inactivityExp": "Zeit in Minuten ohne Bedienung, nach der ESPuino automatisch in den Ruhezustand (Deep Sleep) wechselt.",
+			"standbyAuto": "WLAN-Standby statt Deep Sleep",
+			"standbyAutoExp": "Legt sich ESPuino von selbst schlafen (Inaktivität, Sleep-Timer, Ende von Titel/Playlist), bleibt es im WLAN erreichbar und lässt sich über Webinterface, REST-API oder MQTT aufwecken, z.B. indem eine URL abgespielt wird. Braucht mehr Strom als Deep Sleep. Nur im normalen Modus mit verbundenem WLAN, sonst Deep Sleep. Eine RFID-Karte weckt ESPuino aus dem WLAN-Standby nicht auf.",
+			"standbyMaxHours": "Maximale Dauer des WLAN-Standbys (in Stunden)",
+			"standbyMaxHoursExp": "Danach wechselt ESPuino in den Deep Sleep, damit der Akku nicht leer wird. 0 = unbegrenzt."
 		},
 		"battery": {
 			"title": "Batterie",

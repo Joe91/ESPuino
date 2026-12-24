@@ -15,6 +15,7 @@
 #include "Power.h"
 #include "Rfid.h"
 #include "SdCard.h"
+#include "Standby.h"
 #include "Web.h"
 #include "Wlan.h"
 #include "esp_system.h"
@@ -149,6 +150,14 @@ void System_UpdateActivityTimer(void) {
 
 void System_RequestSleep(void) {
 	System_GoToSleep = true;
+}
+
+void System_RequestAutomaticSleep(void) {
+	if (Standby_IsAvailable() && gPrefsSettings.getBool("standbyAuto", false)) {
+		Standby_Request();
+	} else {
+		System_RequestSleep();
+	}
 }
 
 bool System_SetSleepTimer(uint8_t minutes) {
@@ -288,6 +297,9 @@ uint8_t System_GetOperationModeFromNvs(void) {
 
 // Sets deep-sleep-flag if max. inactivity-time is reached
 void System_SleepHandler(void) {
+	if (Standby_IsActive() || Standby_IsPending()) {
+		return; // how long the standby may last is checked by Standby_Cyclic()
+	}
 	uint32_t m = millis();
 	uint32_t lastActive = System_LastTimeActiveTimestamp.load();
 	uint32_t sleepStart = System_SleepTimerStartTimestamp.load();
@@ -296,14 +308,14 @@ void System_SleepHandler(void) {
 	if (System_MaxInactivityTime > 0 && m >= lastActive) {
 		if (m - lastActive >= (System_MaxInactivityTime * 60000u)) {
 			Log_Println(goToSleepDueToIdle, LOGLEVEL_INFO);
-			System_RequestSleep();
+			System_RequestAutomaticSleep();
 		}
 	}
 
 	if (sleepStart > 0 && m >= sleepStart) {
 		if (m - sleepStart >= (System_SleepTimer * 60000u)) {
 			Log_Println(goToSleepDueToTimer, LOGLEVEL_INFO);
-			System_RequestSleep();
+			System_RequestAutomaticSleep();
 		}
 	}
 
@@ -317,6 +329,7 @@ void System_SleepHandler(void) {
 
 // prepare power down
 void System_PreparePowerDown(void) {
+	Standby_Leave(); // the shutdown needs all modules, e.g. to arm the low power card detection
 	Web_Exit();
 	AudioPlayer_Exit();
 

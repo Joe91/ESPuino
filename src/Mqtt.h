@@ -18,6 +18,7 @@ extern uint16_t gMqttPort;
 
 void Mqtt_Init(void);
 void Mqtt_Exit(void);
+void Mqtt_Cyclic(void);
 void Mqtt_OnWifiConnected(void);
 bool Mqtt_IsEnabled(void);
 // Publishes the sleep-timer status JSON on topicSleepTimerState, but only when it changed since the

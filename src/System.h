@@ -1,6 +1,9 @@
 #pragma once
 #include <Preferences.h>
 
+// Hours in WiFi standby after which the box goes to deep-sleep, to save the battery (0 = never)
+constexpr uint16_t STANDBY_MAX_HOURS_DEFAULT = 24u;
+
 extern Preferences gPrefsRfid;
 extern Preferences gPrefsSettings;
 
@@ -13,6 +16,9 @@ void System_Cyclic(void);
 void System_LoopHeartbeat(void);
 void System_UpdateActivityTimer(void);
 void System_RequestSleep(void);
+// For everything that sends the box to sleep on its own (inactivity, sleep timer, end of track/playlist):
+// WiFi standby if the user prefers that and it is available, deep-sleep otherwise.
+void System_RequestAutomaticSleep(void);
 void System_Restart(void);
 // True once a restart or sleep/shutdown has been requested but not yet acted
 // on (System_Cyclic() only runs the actual restart/sleep from loop() - a

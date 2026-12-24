@@ -347,6 +347,7 @@ modification:
 | Dim Neopixel | Dim Neopixel to nightmode |
 | Loop track | Loops / unloops current track |
 | Loop playlist | Loops / unloops current playlist |
+| WiFi standby | Puts ESPuino into [WiFi standby](#wifi-standby) |
 | Toggle WiFi (enable/disable) | Enables / disables WiFi. Please note: disabling WiFi while webstream is active will stop a running webstream instantly! |
 | Toggle Bluetooth sink (enable/disable) | Restarts ESPuino immediately. In this mode you can stream to your ESPuino via BT whereas webstream / SD is not available. Hint: if you lost this modification card you can 'escape' this mode with an RFID tag that's unknown to ESPuino. |
 | Toggle Bluetooth source (enable/disable) | Restarts ESPuino immediately. In this mode your ESPuino streams its playback (SD or webstream) via BT to an external device like a headset or speaker. Hint: if you lost this modification card you can 'escape' this mode with an RFID tag that's unknown to ESPuino.|
@@ -484,6 +485,28 @@ Additionally the ESP32 controller will be put to deep sleep after 10 minutes of 
 (configurable via web interface) unless ESPuino doesn't play music, has a FTP client connected
 and any input via buttons. Every button interaction resets the counter.
 
+#### WiFi standby
+
+In deep sleep, ESPuino can only be woken up by a button. In WiFi standby it stays connected to your WiFi and can
+be woken up via network as well: LEDs, amplifier, RFID reader and SD card are switched off or idle, and the
+ESP32 sleeps between the beacons of your access point. It needs more power than deep sleep, but far less than
+an idling ESPuino.
+
+- Start it with the command `WiFi standby` (button or modification card), `POST /standby` or by sending `STANDBY` to
+  the MQTT topic `topicSleep`. With *General -> Power -> WiFi standby instead of deep sleep*, ESPuino also uses it when it goes to
+  sleep on its own (inactivity, sleep timer, end of track/playlist).
+- Everything that needs ESPuino to be awake wakes it up and is then executed: opening the web interface, commands
+  via REST API or MQTT, or a button. For example, this wakes up ESPuino and plays a webstream:
+
+  ```bash
+  curl -X POST -G http://espuino.local/exploreraudio --data-urlencode "path=http://st01.dlf.de/dlf/01/128/mp3/stream.mp3" --data-urlencode "playmode=8"
+  ```
+
+- Requests that only read a state (e.g. `GET /trackprogress`) don't wake it up. `GET /standby` tells whether it is in standby.
+- After 24 hours (configurable) ESPuino changes to deep sleep in order to save the battery.
+- Limitations: only available in normal mode with WiFi connected (otherwise deep sleep is used), and RFID cards don't
+  wake up ESPuino. With `IR_CONTROL` enabled, less power is saved because the ESP32 can't sleep.
+
 ### Backups
 
 As all assignments between RFID IDs and actions (playback mode, file to play, ...) is saved in ESP32's
@@ -538,7 +561,7 @@ described as follows.
 
 | topic-variable          | range           | meaning                                                                                                                                                |
 | ----------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| topicSleep              | Cmnd: 0 or OFF; State: ON or OFF | Cmnd: power off (send '0' or 'OFF'); State: sends current power state                                                                                 |
+| topicSleep              | Cmnd: 0, OFF or STANDBY; State: ON, OFF or STANDBY | Cmnd: power off (send '0' or 'OFF') or go to [WiFi standby](#wifi-standby) (send 'STANDBY'); State: sends current power state                                                                                 |
 | topicRfid               | Cmnd/State: 12 digits | Cmnd: emulate an RFID tag by sending a 12-digit id (e.g. `123789456089`); State: current RFID tag id                                                   |
 | topicTrack              | String          | State: current track info (e.g. "(2/10) /mp3/.../file.mp3")                                                                                         |
 | topicTrackControl       | 1 -> 9          | Cmnd: playback control (`1`=stop; `3`=play/pause; `4`=next; `5`=prev; `6`=first; `7`=last; `8`=next folder; `9`=previous folder)                     |

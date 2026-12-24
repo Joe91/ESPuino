@@ -1146,7 +1146,7 @@ void AudioPlayer_Loop() {
 			if (gPlayProperties.sleepAfterCurrentTrack) { // Go to sleep if "sleep after track" was requested
 				gPlayProperties.playlistFinished = true;
 				gPlayProperties.playMode = NO_PLAYLIST;
-				System_RequestSleep();
+				System_RequestAutomaticSleep();
 				return; // TODO-> check if this is necessary or if we need a flag here
 			}
 			if (!gPlayProperties.repeatCurrentTrack) { // If endless-loop requested, track-number will not be incremented
@@ -1416,7 +1416,7 @@ void AudioPlayer_Loop() {
 			}
 			gPlayProperties.playlistFinished = true;
 			gPlayProperties.playMode = NO_PLAYLIST;
-			System_RequestSleep();
+			System_RequestAutomaticSleep();
 			return;
 		}
 
@@ -1436,14 +1436,14 @@ void AudioPlayer_Loop() {
 #endif
 				gPlayProperties.currentTrackNumber = 0;
 				if (gPlayProperties.sleepAfterPlaylist) {
-					System_RequestSleep();
+					System_RequestAutomaticSleep();
 				}
 				return;
 			} else { // Check if sleep after current track/playlist was requested
 				if (gPlayProperties.sleepAfterPlaylist || gPlayProperties.sleepAfterCurrentTrack) {
 					gPlayProperties.playlistFinished = true;
 					gPlayProperties.playMode = NO_PLAYLIST;
-					System_RequestSleep();
+					System_RequestAutomaticSleep();
 					return;
 				} // Repeat playlist; set current track number back to 0
 				Log_Println(repeatPlaylistDueToPlaymode, LOGLEVEL_NOTICE);

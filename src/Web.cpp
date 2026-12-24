@@ -25,6 +25,7 @@
 #include "RfidPn5180.h"
 #include "RotaryEncoder.h"
 #include "SdCard.h"
+#include "Standby.h"
 #include "System.h"
 #include "Wlan.h"
 #include "freertos/ringbuf.h"
@@ -35,6 +36,7 @@
 
 #include <Update.h>
 #include <WiFi.h>
+#include <algorithm>
 #include <atomic>
 #include <esp_task_wdt.h>
 #include <nvs.h>
@@ -432,6 +434,10 @@ void Web_Cyclic(void) {
 	}
 }
 
+bool Web_IsTransferActive(void) {
+	return fileStorageTaskHandle != NULL || otaTasksPaused;
+}
+
 void Web_Exit(void) {
 	esp_task_wdt_reset();
 	if (webserverStarted) {
@@ -460,8 +466,42 @@ void notFound(AsyncWebServerRequest *request) {
 	request->send(200, "text/html", html);
 }
 
+// Wakes up the box from WiFi standby before a request is handled. Sits in front of all other handlers and
+// does its job when the server looks for the handler of a request: a middleware would be too late, as the
+// body of an upload is processed before that.
+class StandbyHandler : public AsyncWebHandler {
+public:
+	bool canHandle(AsyncWebServerRequest *request) const override {
+		// Fails only if the box didn't get ready: the request is answered here then
+		return Standby_IsActive() && !isPassive(request) && !Standby_WakeUp(request->url().c_str());
+	}
+	void handleRequest(AsyncWebServerRequest *request) override {
+		AsyncWebServerResponse *response = request->beginResponse(503);
+		response->addHeader("Retry-After", "5");
+		request->send(response);
+	}
+
+private:
+	// Requests that only read a state and need nothing that is switched off. They don't wake up the box:
+	// otherwise an open web interface or a home automation polling the state would keep it awake.
+	static bool isPassive(AsyncWebServerRequest *request) {
+		static constexpr const char *passiveUrls[] = {"/ws", "/events", "/standby", "/settings", "/info", "/log", "/stats", "/debug", "/trackprogress", "/cover", "/wifistatus", "/mode"};
+		const String &url = request->url();
+		if (url == "/standby") {
+			return true; // POST as well: there is nothing to do
+		}
+		if (request->method() != HTTP_GET) {
+			return false;
+		}
+		return std::any_of(std::begin(passiveUrls), std::end(passiveUrls), [&url](const char *passiveUrl) { return url == passiveUrl; });
+	}
+};
+
 void webserverStart(void) {
 	if (!webserverStarted && (Wlan_IsConnected() || (WiFi.getMode() == WIFI_AP))) {
+		// has to be the first one
+		wServer.addHandler(new StandbyHandler());
+
 		// attach AsyncWebSocket for Mgmt-Interface
 		ws.onEvent(onWebsocketEvent);
 		wServer.addHandler(&ws);
@@ -612,6 +652,26 @@ void webserverStart(void) {
 		wServer.on("/shutdown", HTTP_POST, [](AsyncWebServerRequest *request) {
 			request->send(200, "text/html", shutdownWebsite);
 			System_RequestSleep();
+		});
+
+		// WiFi standby
+		wServer.on("/standby", HTTP_GET, [](AsyncWebServerRequest *request) {
+			request->send(200, "application/json", Standby_IsActive() ? "{\"standby\":true}" : "{\"standby\":false}");
+		});
+		wServer.on("/standby", HTTP_POST, [](AsyncWebServerRequest *request) {
+			if (!Standby_IsAvailable()) {
+				request->send(409, "text/plain", "WiFi standby is only available in normal mode");
+				return;
+			}
+			if (!Standby_IsActive()) {
+				Standby_Request();
+			}
+			request->send(200);
+		});
+		// The box is already awake when this gets called, see StandbyHandler
+		wServer.on("/wakeup", HTTP_POST, [](AsyncWebServerRequest *request) {
+			System_UpdateActivityTimer();
+			request->send(200);
 		});
 
 #ifdef CONFIG_FREERTOS_USE_TRACE_FACILITY
@@ -818,6 +878,16 @@ WebsocketCodeType JSONToSettings(JsonObject doc) {
 		Log_Println("JSONToSettings: doc unassigned", LOGLEVEL_DEBUG);
 		return WebsocketCodeType::Error;
 	}
+	// In WiFi standby (websocket only, see StandbyHandler for http) everything that changes something wakes
+	// up the box, but not the state requests an open web interface sends all the time
+	if (Standby_IsActive()) {
+		const bool passive = doc["ping"].is<JsonObject>() || doc["trackinfo"].is<JsonObject>() || doc["coverimg"].is<JsonObject>() || doc["volume"].is<JsonObject>()
+			|| doc["settings"].is<JsonObject>() || doc["ssids"].is<JsonObject>()
+			|| (doc["trackProgress"].is<JsonObject>() && !doc["trackProgress"]["posPercent"].is<uint8_t>());
+		if (!passive && !Standby_WakeUp("websocket")) {
+			return WebsocketCodeType::Error;
+		}
+	}
 	if (doc["general"].is<JsonObject>()) {
 		// general settings
 		JsonObject generalObj = doc["general"];
@@ -836,6 +906,13 @@ WebsocketCodeType JSONToSettings(JsonObject doc) {
 		success = success && (gPrefsSettings.putUInt("maxVolumeSp", maxVolumeSp) != 0);
 		success = success && (gPrefsSettings.putUInt("maxVolumeHp", maxVolumeHp) != 0);
 		success = success && (gPrefsSettings.putUInt("mInactiviyT", generalObj["sleepInactivity"].as<uint8_t>()) != 0);
+		if (generalObj["standbyAuto"].is<bool>()) {
+			success = success && (gPrefsSettings.putBool("standbyAuto", generalObj["standbyAuto"].as<bool>()) != 0);
+		}
+		if (generalObj["standbyMaxHours"].is<uint16_t>()) {
+			// more than 49 days don't fit into the milliseconds Standby.cpp calculates with
+			success = success && (gPrefsSettings.putUShort("standbyMaxH", std::min<uint16_t>(generalObj["standbyMaxHours"].as<uint16_t>(), 1000u)) != 0);
+		}
 		if (generalObj["rotSeekStep"].is<uint8_t>()) {
 			success = success && (gPrefsSettings.putUChar("rotSeekStep", generalObj["rotSeekStep"].as<uint8_t>()) != 0);
 		}
@@ -1329,6 +1406,8 @@ static void settingsToJSON(JsonObject obj, const String section) {
 		generalObj["maxVolumeSp"].set(gPrefsSettings.getUInt("maxVolumeSp", 21));
 		generalObj["maxVolumeHp"].set(gPrefsSettings.getUInt("maxVolumeHp", 21));
 		generalObj["sleepInactivity"].set(gPrefsSettings.getUInt("mInactiviyT", 10));
+		generalObj["standbyAuto"].set(gPrefsSettings.getBool("standbyAuto", false)); // WiFi standby instead of deep-sleep
+		generalObj["standbyMaxHours"].set(gPrefsSettings.getUShort("standbyMaxH", STANDBY_MAX_HOURS_DEFAULT)); // 0 = unlimited
 		generalObj["rotSeekStep"].set(gPrefsSettings.getUChar("rotSeekStep", SEEK_STEP_ROTARY_DEFAULT)); // seconds per detent when seeking via a rotary gesture
 		generalObj["jumpOffset"].set(gPrefsSettings.getUChar("jumpOffset", SEEK_STEP_BUTTON_DEFAULT)); // seconds to jump per button press when seeking
 		generalObj["playMono"].set(gPrefsSettings.getBool("playMono", false));
@@ -1513,6 +1592,8 @@ static void settingsToJSON(JsonObject obj, const String section) {
 		genSettings["maxVolumeSp"].set(AUDIOPLAYER_VOLUME_MAX);
 		genSettings["maxVolumeHp"].set(18u); // gPrefsSettings.getUInt("maxVolumeHp", 0));
 		genSettings["sleepInactivity"].set(10u); // System_MaxInactivityTime
+		genSettings["standbyAuto"].set(false); // WiFi standby instead of deep-sleep
+		genSettings["standbyMaxHours"].set(STANDBY_MAX_HOURS_DEFAULT);
 		genSettings["playMono"].set(false); // PLAY_MONO_SPEAKER
 		genSettings["savePosShutdown"].set(false); // SAVE_PLAYPOS_BEFORE_SHUTDOWN
 		genSettings["savePosRfidChge"].set(false); // SAVE_PLAYPOS_WHEN_RFID_CHANGE

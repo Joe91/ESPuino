@@ -11,6 +11,7 @@
 #include "Log.h"
 #include "Mqtt.h"
 #include "Queues.h"
+#include "Standby.h"
 #include "System.h"
 #include "Wlan.h"
 
@@ -368,6 +369,11 @@ void Cmd_Action(const uint16_t mod) {
 
 		case CMD_SLEEPMODE: {
 			System_RequestSleep();
+			break;
+		}
+
+		case CMD_STANDBY: {
+			Standby_Request();
 			break;
 		}
 
