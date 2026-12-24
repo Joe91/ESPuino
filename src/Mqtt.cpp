@@ -492,11 +492,51 @@ void Mqtt_PublishSleepTimerState(bool force) {
 		lastPayload[sizeof(lastPayload) - 1] = '\0';
 	}
 }
+
+// Publishes the configured sleep timer (not the remaining time) on topicSleepTimer
+static void Mqtt_PublishSleepTimer(void) {
+	const SleepTimerMode mode = Mqtt_CurrentSleepTimerMode();
+	switch (mode) {
+		case SleepTimerMode::Minutes:
+			publishMqtt(topicSleepTimer, static_cast<uint32_t>(System_GetSleepTimer()), false);
+			break;
+		case SleepTimerMode::EOT:
+		case SleepTimerMode::EOP:
+		case SleepTimerMode::EO5T:
+			// The mode string is the legacy topic value for these three.
+			publishMqtt(topicSleepTimer, Mqtt_SleepTimerModeToString(mode), false);
+			break;
+		case SleepTimerMode::Off:
+			publishMqtt(topicSleepTimer, static_cast<uint32_t>(0), false);
+			break;
+	}
+}
+
+void Mqtt_PublishState(void) {
+	publishMqtt(topicTrack, gPlayProperties.title, false);
+	publishMqtt(topicLoudness, static_cast<uint32_t>(AudioPlayer_GetCurrentVolume()), false);
+	Mqtt_PublishSleepTimer();
+	Mqtt_PublishSleepTimerState(true);
+	publishMqtt(topicLockControls, System_AreControlsLocked() ? "ON" : "OFF", false);
+	publishMqtt(topicAmbientLight, Led_GetAmbientLight() ? "ON" : "OFF", false);
+	publishMqtt(topicPlaymode, static_cast<uint32_t>(gPlayProperties.playMode), false);
+	if (gPlayProperties.playMode == NO_PLAYLIST) {
+		publishMqtt(topicPausePlay, "idle", false);
+	} else {
+		publishMqtt(topicPausePlay, gPlayProperties.pausePlay ? "pause" : "play", false);
+	}
+	publishMqtt(topicLedBrightness, static_cast<uint32_t>(Led_GetBrightness()), false);
+	publishMqtt(topicRepeatMode, static_cast<uint32_t>(AudioPlayer_GetRepeatMode()), false);
+	// Last: a home automation may react to it with commands, whose results must not be overtaken by the above
+	publishMqtt(topicSleep, Mqtt_GetSleepState(), false);
+}
 #else
-// Mqtt.h declares this unconditionally, so keep a no-op for builds without MQTT. Today's only caller
+// Mqtt.h declares these unconditionally, so keep no-ops for builds without MQTT. The caller of this one
 // in System_SleepHandler() is guarded itself, but a future unguarded one should link instead of
 // re-opening the gap this #ifdef closes -- same idea as the #else branch of publishMqtt() above.
 void Mqtt_PublishSleepTimerState(bool) {
+}
+void Mqtt_PublishState(void) {
 }
 #endif
 
@@ -540,44 +580,9 @@ void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_t event
 
 			// Publish current state
 			publishMqtt(topicState, "Online", false);
-			publishMqtt(topicSleep, Mqtt_GetSleepState(), false);
-			publishMqtt(topicTrack, gPlayProperties.title, false);
 			publishMqtt(topicCoverChanged, "", false);
-			publishMqtt(topicLoudness, static_cast<uint32_t>(AudioPlayer_GetCurrentVolume()), false);
-			// Legacy topicSleepTimer: re-publish the current mode/value. The previous code published
-			// System_GetSleepTimerTimeStamp() here -- the internal millis() start-timestamp, a meaningless
-			// huge number for consumers.
-			const SleepTimerMode reconnectMode = Mqtt_CurrentSleepTimerMode();
-			switch (reconnectMode) {
-				case SleepTimerMode::Minutes:
-					publishMqtt(topicSleepTimer, static_cast<uint32_t>(System_GetSleepTimer()), false);
-					break;
-				case SleepTimerMode::EOT:
-				case SleepTimerMode::EOP:
-				case SleepTimerMode::EO5T:
-					// The mode string is the legacy topic value for these three.
-					publishMqtt(topicSleepTimer, Mqtt_SleepTimerModeToString(reconnectMode), false);
-					break;
-				case SleepTimerMode::Off:
-					publishMqtt(topicSleepTimer, static_cast<uint32_t>(0), false);
-					break;
-			}
-			Mqtt_PublishSleepTimerState(true);
-			publishMqtt(topicLockControls, System_AreControlsLocked() ? "ON" : "OFF", false);
-			publishMqtt(topicAmbientLight, Led_GetAmbientLight() ? "ON" : "OFF", false);
-			publishMqtt(topicPlaymode, static_cast<uint32_t>(gPlayProperties.playMode), false);
-			if (gPlayProperties.playMode == NO_PLAYLIST) { // idle
-				publishMqtt(topicPausePlay, "idle", false);
-			} else {
-				if (gPlayProperties.pausePlay == false) {
-					publishMqtt(topicPausePlay, "play", false);
-				} else { // paused
-					publishMqtt(topicPausePlay, "pause", false);
-				}
-			}
-			publishMqtt(topicLedBrightness, static_cast<uint32_t>(Led_GetBrightness()), false);
 			publishMqtt(topicCurrentIPv4IP, Wlan_GetIpAddress().c_str(), false);
-			publishMqtt(topicRepeatMode, static_cast<uint32_t>(AudioPlayer_GetRepeatMode()), false);
+			Mqtt_PublishState();
 
 			char revBuf[16];
 			strncpy(revBuf, softwareRevisionShort, sizeof(revBuf) - 1);

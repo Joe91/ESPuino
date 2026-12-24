@@ -21,6 +21,8 @@ void Mqtt_Exit(void);
 void Mqtt_Cyclic(void);
 // State for topicSleep
 const char *Mqtt_GetSleepState(void);
+// Publishes everything that changes while running, e.g. after connecting or a standby
+void Mqtt_PublishState(void);
 void Mqtt_OnWifiConnected(void);
 bool Mqtt_IsEnabled(void);
 // Publishes the sleep-timer status JSON on topicSleepTimerState, but only when it changed since the

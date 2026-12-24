@@ -931,6 +931,19 @@ void Audio_setTitle(const char *format, ...) {
 #endif
 }
 
+// Playback is over (stopped or finished), nothing is left to be played
+static void AudioPlayer_SetIdle(void) {
+	gPlayProperties.announcementActive = false; // there is no track to return to any more
+	gPlayProperties.playlistFinished = true;
+	gPlayProperties.playMode = NO_PLAYLIST;
+	Audio_setTitle(noPlaylist);
+	AudioPlayer_ClearCover();
+#ifdef MQTT_ENABLE
+	publishMqtt(topicPlaymode, static_cast<uint32_t>(gPlayProperties.playMode), false);
+	publishMqtt(topicPausePlay, "idle", false);
+#endif
+}
+
 // Interrupts playback with a single local file and returns to the exact position afterwards; see
 // AudioPlayer.h. Everything the outside world reads -- title, position, progress -- is frozen for the
 // duration, and the playlist is never touched, so the interruption leaves no trace anywhere.
@@ -1142,8 +1155,7 @@ void AudioPlayer_Loop() {
 				}
 			}
 			if (gPlayProperties.sleepAfterCurrentTrack) { // Go to sleep if "sleep after track" was requested
-				gPlayProperties.playlistFinished = true;
-				gPlayProperties.playMode = NO_PLAYLIST;
+				AudioPlayer_SetIdle();
 				System_RequestSleep();
 				return; // TODO-> check if this is necessary or if we need a flag here
 			}
@@ -1171,13 +1183,7 @@ void AudioPlayer_Loop() {
 				trackCommand = NO_ACTION;
 				Log_Println(cmndStop, LOGLEVEL_INFO);
 				gPlayProperties.pausePlay = true;
-				gPlayProperties.playlistFinished = true;
-				gPlayProperties.playMode = NO_PLAYLIST;
-				Audio_setTitle(noPlaylist);
-				AudioPlayer_ClearCover();
-#ifdef MQTT_ENABLE
-				publishMqtt(topicPausePlay, "idle", false);
-#endif
+				AudioPlayer_SetIdle();
 				return;
 
 			case PAUSEPLAY:
@@ -1412,8 +1418,7 @@ void AudioPlayer_Loop() {
 			if (gPlayProperties.saveLastPlayPosition) {
 				AudioPlayer_NvsRfidWriteWrapper(gPlayProperties.playRfidTag, 0, gPlayProperties.playMode, 0);
 			}
-			gPlayProperties.playlistFinished = true;
-			gPlayProperties.playMode = NO_PLAYLIST;
+			AudioPlayer_SetIdle();
 			System_RequestSleep();
 			return;
 		}
@@ -1425,13 +1430,7 @@ void AudioPlayer_Loop() {
 					// Set back to first track
 					AudioPlayer_NvsRfidWriteWrapper(gPlayProperties.playRfidTag, 0, gPlayProperties.playMode, 0);
 				}
-				gPlayProperties.playlistFinished = true;
-				gPlayProperties.playMode = NO_PLAYLIST;
-				Audio_setTitle(noPlaylist);
-				AudioPlayer_ClearCover();
-#ifdef MQTT_ENABLE
-				publishMqtt(topicPlaymode, static_cast<uint32_t>(gPlayProperties.playMode), false);
-#endif
+				AudioPlayer_SetIdle();
 				gPlayProperties.currentTrackNumber = 0;
 				if (gPlayProperties.sleepAfterPlaylist) {
 					System_RequestSleep();
@@ -1439,8 +1438,7 @@ void AudioPlayer_Loop() {
 				return;
 			} else { // Check if sleep after current track/playlist was requested
 				if (gPlayProperties.sleepAfterPlaylist || gPlayProperties.sleepAfterCurrentTrack) {
-					gPlayProperties.playlistFinished = true;
-					gPlayProperties.playMode = NO_PLAYLIST;
+					AudioPlayer_SetIdle();
 					System_RequestSleep();
 					return;
 				} // Repeat playlist; set current track number back to 0

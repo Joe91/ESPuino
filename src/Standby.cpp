@@ -174,9 +174,7 @@ static void Standby_Enter(void) {
 	// the brownout detector powers down the radio and resets the ESP32 (measured with ESPuino Complete, a pulse
 	// of 45 us is enough).
 	Wlan_SetPowerSave(true);
-#ifdef MQTT_ENABLE
-	publishMqtt(topicSleep, Mqtt_GetSleepState(), false);
-#endif
+	Mqtt_PublishState();
 
 	// Buttons that are still held from requesting the standby must not end it
 	Standby_PressedButtons = Standby_ReadButtons();
@@ -219,10 +217,7 @@ void Standby_Leave(void) {
 	Standby_Requested = false;
 	Standby_Active = false;
 	Log_Printf(LOGLEVEL_DEBUG, "Standby left within %u ms", (unsigned) (millis() - start));
-#ifdef MQTT_ENABLE
-	publishMqtt(topicSleep, "ON", false);
-	publishMqtt(topicLoudness, static_cast<uint32_t>(AudioPlayer_GetCurrentVolume()), false);
-#endif
+	Mqtt_PublishState();
 	Web_SendWebsocketData(0, WebsocketCodeType::Volume);
 }
 
