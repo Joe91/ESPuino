@@ -5,6 +5,7 @@
 
 #include "AudioPlayer.h"
 #include "Battery.h"
+#include "Bluetooth.h"
 #include "Button.h"
 #include "Ftp.h"
 #include "Led.h"
@@ -56,7 +57,7 @@ void Standby_Init(void) {
 }
 
 bool Standby_IsAvailable(void) {
-	return Standby_Signal != NULL && System_GetOperationMode() == OPMODE_NORMAL && Wlan_IsConnectedOrReconnecting();
+	return Standby_Signal != NULL && Wlan_IsConnectedOrReconnecting();
 }
 
 bool Standby_IsActive(void) {
@@ -162,6 +163,7 @@ static void Standby_Enter(void) {
 	AudioPlayer_EnterStandby();
 	Ftp_Exit();
 	Led_EnterStandby();
+	Bluetooth_EnterStandby();
 	Rfid_EnterStandby();
 	SdCard_Exit();
 	Button_EnterStandby();
@@ -212,6 +214,7 @@ void Standby_Leave(void) {
 	Led_LeaveStandby();
 	SdCard_Init();
 	Rfid_LeaveStandby(Standby_WakeupReason == StandbyWakeup::Network);
+	Bluetooth_LeaveStandby();
 
 	System_UpdateActivityTimer();
 	Standby_Requested = false;

@@ -507,7 +507,9 @@ an idling ESPuino.
   ```
 
 - Requests that only read a state (e.g. `GET /trackprogress`) don't wake it up. `GET /standby` tells whether it is in standby.
-- Limitations: only available in normal mode with WiFi (otherwise deep sleep is used), and RFID cards don't
+- In the Bluetooth modes, Bluetooth is switched off during the standby. After waking up, ESPuino connects to the
+  headphones again (or accepts connections as a speaker), like after switching it on.
+- Limitations: only available with WiFi (otherwise deep sleep is used), and RFID cards don't
   wake up ESPuino. With `IR_CONTROL` enabled, less power is saved because the ESP32 can't sleep.
 
 ### Backups

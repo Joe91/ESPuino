@@ -899,7 +899,7 @@ paths:
         "200":
           description: ESPuino goes to WiFi standby, or already is in it.
         "409":
-          description: Not available (Bluetooth mode, or not connected to a WiFi).
+          description: Not available (not connected to a WiFi).
   /wakeup:
     post:
       summary: Wake up ESPuino from WiFi standby.

@@ -616,7 +616,7 @@
 			"inactivity": "Après n minutes d'inactivité",
 			"inactivityExp": "Durée en minutes sans interaction après laquelle ESPuino se met automatiquement en veille (veille profonde ou veille Wi-Fi).",
 			"standbyAuto": "Veille Wi-Fi au lieu de la veille profonde",
-			"standbyAutoExp": "ESPuino ne passe alors plus en veille profonde, quelle que soit la façon de l'éteindre (bouton, interface web, MQTT, inactivité, minuterie). Il reste joignable par Wi-Fi et peut être réveillé par un bouton, l'interface web, l'API REST ou MQTT, par exemple en lisant une URL, mais pas par une carte RFID. Consomme plus que la veille profonde. Sur batterie, activez impérativement aussi « Éteindre automatiquement en cas de tension critique » : ce n'est qu'ainsi que la veille profonde protège la batterie. En mode Bluetooth et sans Wi-Fi, la veille profonde reste utilisée."
+			"standbyAutoExp": "ESPuino ne passe alors plus en veille profonde, quelle que soit la façon de l'éteindre (bouton, interface web, MQTT, inactivité, minuterie). Il reste joignable par Wi-Fi et peut être réveillé par un bouton, l'interface web, l'API REST ou MQTT, par exemple en lisant une URL, mais pas par une carte RFID. Consomme plus que la veille profonde. Sur batterie, activez impérativement aussi « Éteindre automatiquement en cas de tension critique » : ce n'est qu'ainsi que la veille profonde protège la batterie. En mode Bluetooth, le Bluetooth est coupé pendant la veille. Sans Wi-Fi, la veille profonde reste utilisée."
 		},
 		"battery": {
 			"title": "Batterie",

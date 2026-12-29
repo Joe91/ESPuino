@@ -2,9 +2,9 @@
 
 // WiFi standby: everything except WiFi, webserver and MQTT is switched off and the CPU sleeps between the
 // beacons of the access point (automatic light sleep). Unlike in deep-sleep the box stays reachable and is
-// woken up via network (web interface, REST-API, websocket, MQTT) or by a button. Only available in normal
-// mode (Bluetooth doesn't allow light sleep on the ESP32) and with WiFi connected. A temporary loss of the
-// connection doesn't matter, it is re-established in standby as well.
+// woken up via network (web interface, REST-API, websocket, MQTT) or by a button. In the Bluetooth modes,
+// Bluetooth is switched off meanwhile, as the ESP32 can't use light sleep with it. Only available with WiFi
+// connected. A temporary loss of the connection doesn't matter, it is re-established in standby as well.
 
 void Standby_Init(void);
 // To be called at the start of each pass of loop(). Returns true while in standby: loop() has nothing else to do then.

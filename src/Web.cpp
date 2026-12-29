@@ -661,7 +661,7 @@ void webserverStart(void) {
 		});
 		wServer.on("/standby", HTTP_POST, [](AsyncWebServerRequest *request) {
 			if (!Standby_IsAvailable()) {
-				request->send(409, "text/plain", "WiFi standby is only available in normal mode");
+				request->send(409, "text/plain", "WiFi standby is only available with WiFi connected");
 				return;
 			}
 			if (!Standby_IsActive()) {

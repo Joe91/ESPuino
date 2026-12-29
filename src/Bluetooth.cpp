@@ -43,6 +43,8 @@ BluetoothA2DPSink *a2dp_sink;
 // its own scan found it, not after connect_to(). Make the setter accessible to do that for every connection.
 class BluetoothSource : public BluetoothA2DPSource {
 public:
+	using BluetoothA2DPSource::app_task_shut_down; // for the standby
+	using BluetoothA2DPSource::discovery_active;
 	using BluetoothA2DPSource::set_last_connection;
 };
 BluetoothSource *a2dp_source;
@@ -214,6 +216,7 @@ static void Bluetooth_CancelPeerNameLookup();
 #endif
 
 #ifdef BLUETOOTH_ENABLE
+extern "C" void btc_queue_release(void); // ESP-IDF, btc_profile_queue.h
 extern "C" void ccall_app_gap_callback(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *param);
 
 static void gap_callback_interceptor(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *param) {
@@ -1133,7 +1136,7 @@ void Bluetooth_Init(void) {
 		a2dp_sink->set_avrc_metadata_callback(avrc_metadata_callback);
 		a2dp_sink->set_on_volumechange(Bluetooth_VolumeChanged);
 	} else if (System_GetOperationMode() == OPMODE_BLUETOOTH_SOURCE) {
-		audioSourceRingBuffer = nullptr;
+		Bluetooth_Source_FlushRingbuffer(); // kept during a standby
 
 		a2dp_source = new BluetoothSource();
 		if (!a2dp_source) {
@@ -1166,6 +1169,33 @@ void Bluetooth_Init(void) {
 #endif
 }
 
+#ifdef BLUETOOTH_ENABLE
+// Closes the connection and waits until that is done. A connection attempt can't be cancelled, only awaited.
+static bool Bluetooth_Disconnect(BluetoothA2DPCommon *a2dp, uint32_t timeoutMs) {
+	a2dp->set_on_connection_state_changed(nullptr); // no callback: audio is gone already
+	if (a2dp->is_connected()) {
+		a2dp->disconnect();
+	}
+	const uint32_t start = millis();
+	while (a2dp->get_connection_state() != ESP_A2D_CONNECTION_STATE_DISCONNECTED) {
+		if (millis() - start >= timeoutMs) {
+			return false;
+		}
+		vTaskDelay(pdMS_TO_TICKS(10));
+	}
+	return true;
+}
+
+// ESP-IDF starts and stops the A2DP profile in the background
+static void Bluetooth_WaitForProfile(bool running, uint32_t timeoutMs) {
+	esp_a2d_profile_status_t status = {};
+	const uint32_t start = millis();
+	while (esp_a2d_get_profile_status(&status) == ESP_OK && (status.a2d_snk_inited || status.a2d_src_inited) != running && (millis() - start) < timeoutMs) {
+		vTaskDelay(pdMS_TO_TICKS(10));
+	}
+}
+#endif
+
 void Bluetooth_Exit(void) {
 #ifdef BLUETOOTH_ENABLE
 	if (a2dp_sink || a2dp_source) {
@@ -1176,15 +1206,8 @@ void Bluetooth_Exit(void) {
 		if (a2dp_source) {
 			Log_Println("shutdown Bluetooth source..", LOGLEVEL_NOTICE);
 			// Close the connection properly. If the box just vanishes, the headset has to wait for a timeout, and
-			// may switch itself off instead of being ready when the box comes back. No callback: audio is gone already.
-			a2dp_source->set_on_connection_state_changed(nullptr);
-			if (a2dp_source->is_connected()) {
-				a2dp_source->disconnect();
-				const uint32_t start = millis();
-				while (a2dp_source->get_connection_state() != ESP_A2D_CONNECTION_STATE_DISCONNECTED && (millis() - start) < 1000) {
-					vTaskDelay(pdMS_TO_TICKS(10));
-				}
-			}
+			// may switch itself off instead of being ready when the box comes back.
+			Bluetooth_Disconnect(a2dp_source, a2dp_source->is_connected() ? 1000 : 0);
 			a2dp_source = nullptr; // abandon, do NOT delete or call end()
 		}
 		portENTER_CRITICAL(&cachedPeerAddressMux);
@@ -1199,6 +1222,82 @@ void Bluetooth_Exit(void) {
 		Bluetooth_ClearConnectionTarget();
 		wifiPriorityHoldConnect = false;
 		Bluetooth_CancelPeerNameLookup();
+	}
+#endif
+}
+
+// The Bluetooth controller keeps the chip out of light sleep as long as it is enabled. So unlike before a
+// deep-sleep or restart, it isn't enough to abandon everything. ESP-IDF shuts down in the background and
+// crashes if the next step comes too early, that's why each one has to be awaited.
+void Bluetooth_EnterStandby(void) {
+#ifdef BLUETOOTH_ENABLE
+	BluetoothA2DPSink *sink = a2dp_sink;
+	BluetoothSource *source = a2dp_source;
+	BluetoothA2DPCommon *a2dp = sink;
+	if (source) {
+		a2dp = source;
+	}
+	if (!a2dp) {
+		return;
+	}
+	Bluetooth_StopScan();
+	// No new connection attempts. Besides, end() would delete the remembered device from NVS otherwise.
+	if (sink) {
+		sink->set_auto_reconnect(false);
+	} else {
+		source->set_auto_reconnect(false);
+	}
+	// Phones may take seconds to disconnect, and so does a connection attempt if the headphones are switched off
+	if (!Bluetooth_Disconnect(a2dp, 8000)) {
+		Log_Println("Bluetooth => timeout while disconnecting", LOGLEVEL_ERROR);
+	}
+	Bluetooth_Exit(); // resets the states and the pointers, so that nobody uses the objects any more
+
+	if (source) {
+		source->app_task_shut_down(); // it may still be starting up, and would create a timer behind end()'s back
+		source->cancel_discovery();
+		const uint32_t start = millis();
+		while (source->is_discovery_active() && (millis() - start) < 1000) {
+			vTaskDelay(pdMS_TO_TICKS(10));
+		}
+		source->discovery_active = false; // end() waits for it without a timeout
+	}
+	a2dp->end();
+	#if (defined(ESP_ARDUINO_VERSION_MAJOR) && (ESP_ARDUINO_VERSION_MAJOR >= 3))
+	if (sink) {
+		i2s.end();
+	}
+	#endif
+	Bluetooth_WaitForProfile(false, 2000);
+	const bool stopped = (esp_bluedroid_disable() == ESP_OK) && (esp_bluedroid_deinit() == ESP_OK) && btStop();
+	if (!stopped) {
+		Log_Println("Bluetooth => shutdown for standby failed", LOGLEVEL_ERROR);
+	}
+	// ESP-IDF (5.5) forgets to do that: a connection attempt that is still running would stay in the queue as busy
+	// and block all later ones until the next restart
+	btc_queue_release();
+	// Not earlier: the callbacks of the stack use them
+	delete sink;
+	delete source;
+#endif
+}
+
+void Bluetooth_LeaveStandby(void) {
+#ifdef BLUETOOTH_ENABLE
+	if (System_GetOperationMode() == OPMODE_NORMAL) {
+		return;
+	}
+	Bluetooth_Init();
+	if (esp_bluedroid_get_status() != ESP_BLUEDROID_STATUS_ENABLED) {
+		Log_Println("Bluetooth => start after standby failed, restarting", LOGLEVEL_ERROR);
+		System_Restart();
+		return;
+	}
+	if (a2dp_sink) {
+		// The library does that as well, but too early: unlike after a restart, ESP-IDF refuses to connect until
+		// the profile is running again
+		Bluetooth_WaitForProfile(true, 1000);
+		a2dp_sink->reconnect();
 	}
 #endif
 }

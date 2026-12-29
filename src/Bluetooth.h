@@ -17,6 +17,9 @@ struct ScannedBluetoothDevice {
 
 void Bluetooth_Init(void);
 void Bluetooth_Exit(void);
+// WiFi standby (loop() task only): shuts down Bluetooth completely and starts it again. Nothing to do in normal mode.
+void Bluetooth_EnterStandby(void);
+void Bluetooth_LeaveStandby(void);
 void Bluetooth_Cyclic(void);
 
 // AVRC commands, see https://github.com/pschatzmann/ESP32-A2DP/wiki/Controlling-your-Phone-with-AVRC-Commands

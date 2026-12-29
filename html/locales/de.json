@@ -616,7 +616,7 @@
 			"inactivity": "Inaktivität nach (in Minuten)",
 			"inactivityExp": "Zeit in Minuten ohne Bedienung, nach der ESPuino automatisch in den Ruhezustand wechselt (Deep Sleep oder WLAN-Standby).",
 			"standbyAuto": "WLAN-Standby statt Deep Sleep",
-			"standbyAutoExp": "ESPuino geht dann nicht mehr in den Deep Sleep, egal wie es ausgeschaltet wird (Taste, Webinterface, MQTT, Inaktivität, Sleep-Timer). Es bleibt im WLAN erreichbar und lässt sich per Taste, Webinterface, REST-API oder MQTT aufwecken, z.B. indem eine URL abgespielt wird, aber nicht mit einer RFID-Karte. Braucht mehr Strom als Deep Sleep. Bei Akkubetrieb unbedingt auch „Bei kritischer Spannung automatisch abschalten“ aktivieren: Nur dann schützt der Deep Sleep den Akku. Im Bluetooth-Modus und ohne WLAN wird weiterhin der Deep Sleep verwendet."
+			"standbyAutoExp": "ESPuino geht dann nicht mehr in den Deep Sleep, egal wie es ausgeschaltet wird (Taste, Webinterface, MQTT, Inaktivität, Sleep-Timer). Es bleibt im WLAN erreichbar und lässt sich per Taste, Webinterface, REST-API oder MQTT aufwecken, z.B. indem eine URL abgespielt wird, aber nicht mit einer RFID-Karte. Braucht mehr Strom als Deep Sleep. Bei Akkubetrieb unbedingt auch „Bei kritischer Spannung automatisch abschalten“ aktivieren: Nur dann schützt der Deep Sleep den Akku. Im Bluetooth-Modus wird Bluetooth solange abgeschaltet. Ohne WLAN wird weiterhin der Deep Sleep verwendet."
 		},
 		"battery": {
 			"title": "Batterie",
