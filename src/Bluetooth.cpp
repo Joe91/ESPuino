@@ -217,6 +217,7 @@ static void Bluetooth_CancelPeerNameLookup();
 
 #ifdef BLUETOOTH_ENABLE
 extern "C" void btc_queue_release(void); // ESP-IDF, btc_profile_queue.h
+extern "C" uint16_t BTM_GetNumAclLinks(void); // ESP-IDF, btm_api.h
 extern "C" void ccall_app_gap_callback(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *param);
 
 static void gap_callback_interceptor(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *param) {
@@ -1247,8 +1248,18 @@ void Bluetooth_EnterStandby(void) {
 	} else {
 		source->set_auto_reconnect(false);
 	}
-	// Phones may take seconds to disconnect, and so does a connection attempt if the headphones are switched off
-	if (!Bluetooth_Disconnect(a2dp, 8000)) {
+	// Phones may take seconds to disconnect, and so does a connection attempt. ESP-IDF can't cancel it, and crashes
+	// if the profile is stopped meanwhile.
+	bool disconnected = Bluetooth_Disconnect(a2dp, 30000);
+	// Nobody may call any more, and the radio links have to be gone as well: with one that is just being
+	// established, esp_bluedroid_disable() may wait forever
+	esp_bt_gap_set_scan_mode(ESP_BT_NON_CONNECTABLE, ESP_BT_NON_DISCOVERABLE);
+	const uint32_t linkStart = millis();
+	while (BTM_GetNumAclLinks() > 0 && (millis() - linkStart) < 5000) {
+		vTaskDelay(pdMS_TO_TICKS(10));
+	}
+	disconnected = Bluetooth_Disconnect(a2dp, 5000) && disconnected; // in case the link was used once more
+	if (!disconnected) {
 		Log_Println("Bluetooth => timeout while disconnecting", LOGLEVEL_ERROR);
 	}
 	Bluetooth_Exit(); // resets the states and the pointers, so that nobody uses the objects any more
