@@ -219,6 +219,7 @@ void Standby_Leave(void) {
 	System_UpdateActivityTimer();
 	Standby_Requested = false;
 	Standby_Active = false;
+	Wlan_SetPowerSave(true); // unless the user switched it off
 	Log_Printf(LOGLEVEL_DEBUG, "Standby left within %u ms", (unsigned) (millis() - start));
 	Mqtt_PublishState();
 	Web_SendWebsocketData(0, WebsocketCodeType::Volume);

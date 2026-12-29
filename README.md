@@ -511,6 +511,7 @@ an idling ESPuino.
   headphones again (or accepts connections as a speaker), like after switching it on.
 - Limitations: only available with WiFi (otherwise deep sleep is used), and RFID cards don't
   wake up ESPuino. With `IR_CONTROL` enabled, less power is saved because the ESP32 can't sleep.
+- The setting *WiFi power saving* doesn't apply to the standby, there it is always on.
 
 ### Backups
 

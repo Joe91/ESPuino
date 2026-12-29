@@ -9,6 +9,7 @@
 #include "Mqtt.h"
 #include "Queues.h"
 #include "RotaryEncoder.h"
+#include "Standby.h"
 #include "System.h"
 #include "Web.h"
 #include "esp_mac.h"
@@ -1055,9 +1056,10 @@ bool Wlan_IsConnectedOrReconnecting(void) {
 // Enable/disable WiFi modem power-save. Power-save (WIFI_PS_MIN_MODEM, the Arduino default) saves power
 // when idle but inflates latency and cripples TCP throughput - so it is temporarily disabled during
 // bulk transfers (e.g. web-uploads, see System_PauseTasksDuringUpload()) and re-enabled afterwards.
-// Re-enabling is skipped if the user switched power-save off (see Wlan_GetPowerSaveEnabled()).
+// Re-enabling is skipped if the user switched power-save off (see Wlan_GetPowerSaveEnabled()). It is always
+// on in WiFi standby, as the ESP32 can only sleep while the radio does.
 void Wlan_SetPowerSave(bool enabled) {
-	enabled = enabled && Wlan_GetPowerSaveEnabled();
+	enabled = Standby_IsActive() || (enabled && Wlan_GetPowerSaveEnabled());
 	WiFi.setSleep(enabled);
 	Log_Printf(LOGLEVEL_DEBUG, "WiFi power-save %s", enabled ? "on" : "off");
 }
