@@ -137,6 +137,8 @@ bool Wlan_IsConnected(void);
 // Also true if the connection got lost, but is going to be re-established
 bool Wlan_IsConnectedOrReconnecting(void);
 void Wlan_SetPowerSave(bool enabled);
+bool Wlan_GetPowerSaveEnabled(void);
+bool Wlan_SetPowerSaveEnabled(bool enabled);
 void Wlan_ToggleEnable(void);
 String Wlan_GetIpAddress(void);
 int8_t Wlan_GetRssi(void);

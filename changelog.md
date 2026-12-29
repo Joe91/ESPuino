@@ -3,15 +3,13 @@
 ## DEV-branch
 
 * 29.12.2026: WiFi standby: now available in the Bluetooth modes as well, instead of going to deep sleep there. Bluetooth is switched off during the standby and started again when waking up.
-
+* 28.12.2026: PN5180: without a connected reader, the log is no longer flooded with "Reading more than 508 bytes", and random data is no longer mistaken for a card (which also ended Bluetooth mode). Thanks to sfields!
+* 25.12.2026: WiFi: new setting "WiFi power saving" (default on). Switch it off if the webinterface is sluggish or unreachable at times; costs more power while WiFi is on (forum #5179).
+* 25.12.2026: PN5180: ISO-15693 cards could come back as "phantom card" long after they were removed, which restarted the last playlist. Short or garbled responses are now discarded, and a new ISO-15693 card is only accepted after a second, matching read (forum #5179).
 * 24.12.2026: MQTT: a sleep timer in minutes can now be set while nothing is playing (e.g. right after switching on), like it was already possible with buttons and cards. Sending the same value again restarts the timer instead of switching it off, a new timer always replaces the active one, `0` is no longer an error if no timer is active, and invalid values are rejected instead of switching the timer off. Buttons and cards still toggle.
-
 * 24.12.2026: MQTT: fix outdated states: `pauseplay`, `playmode` and `track` kept showing a playing track after "sleep after end of track/five tracks" (and `pauseplay` after every playlist that ended), `playmode` after a stop. When entering and leaving WiFi standby, all states are published again, so `sleep_timer` and `sleep_timer_state` no longer show a timer that has already expired.
-
 * 24.12.2026: New: WiFi standby. ESPuino stays connected to the WiFi while nearly everything else is switched off and the ESP32 sleeps between the beacons of the access point, so it can be woken up via network: playing a URL or file via REST API, opening the web interface, an MQTT command - or a button. It is ready again after about half a second. Can be started by command (187), `POST /standby` and MQTT (`STANDBY` on `sleep`), and optionally replaces deep sleep no matter how ESPuino is switched off (General -> Power, off by default); deep sleep then only protects the battery at critical voltage, if that is enabled. See [README](README.md#wifi-standby).
-
 * 24.12.2026: Web: fix the web interface sending more and more requests: after each reconnect it polled `/trackprogress` once more per second, until the page was reloaded. After many reconnects that could overload ESPuino up to a restart by the watchdog, which caused the next reconnect.
-
 * 29.11.2026: Hardware: the KiCad and JLCPCB files of the mini4L, the headphone PCB and the rotary encoder baseplate are now published under [Hardware](Hardware) as well. The mini4L JLCPCB files haven't been checked again, see the README there.
 
 ## Version 3.3 (29.11.2026)
